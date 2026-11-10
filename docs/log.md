@@ -95,3 +95,7 @@ Dated history, newest at the bottom. Current state: `README.md`; measurements:
   disarm when no valid feedback has arrived for 1.5 s (0.5-3.0 allowed). A failed
   request no longer stops the robot by itself. The board's 3 s heartbeat is the
   backstop; measured Wi-Fi gaps reach 0.7 s, so 0.5 s guaranteed false stops.
+- **10 Nov, teleop:** keyboard teleop (`ugv_nav.cli.teleop`) through the client over
+  HTTP, recording every command and T:1001 to `recordings/teleop_<UTC>/link.csv`
+  and counting link-loss stops. Tested against the simulator only; not yet run on
+  the robot. Camera recording comes later.

@@ -92,7 +92,8 @@ go-to-goal moves to "After 19 November"; ML stays after the deadline.
 - **10–12 Nov:** client stops and disarms only when no valid feedback has
   arrived for 1.5 s (done 10 Nov; the 0.5 s lease is unchanged). The board's 3 s
   heartbeat is the backstop; measured Wi-Fi gaps reach 0.7 s, so 0.5 s guaranteed
-  false stops. Then the teleop CLI with recording of camera + feedback.
+  false stops. Teleop CLI recording every command and T:1001 (written 10 Nov,
+  simulator-tested; camera recording later, into the same session folder).
 - **13–16 Nov:** camera mounted; depth → "obstacle ahead" → stop, on a recording
   first, then live.
 - **17–19 Nov:** README results, GIF, walkthrough rehearsal, submit.
@@ -132,9 +133,10 @@ See "Status" in `README.md`; dated history in `docs/log.md`.
    turn to confirm left/right mapping.
 2. **Client:** test a real Wi-Fi loss and reconnect with the 1.5 s link timeout,
    and find out why 0.78 % of HTTP requests fail.
-3. **Teleop CLI** with recording of camera + feedback (`sensors/`, `recording/`). A
-   recording counts when its replay matches frame counts and feedback events and
-   shows dropped or stale data.
+3. **Teleop on the robot** (`ugv_nav.cli.teleop`, run command in `README.md`): first
+   drive at 0.05 m/s; note the link-loss stops per minute it prints. Then camera
+   recording into the same session folder (`sensors/`). A recording counts when
+   its replay matches frame counts and feedback events and shows dropped or stale data.
 4. Mount the D435i on the robot.
 5. **Power:** inspect the PD-to-barrel cable (checks: `docs/hardware.md`, PB205 row),
    then run the Jetson from the bank.

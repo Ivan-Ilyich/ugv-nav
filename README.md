@@ -32,12 +32,13 @@ Wi-Fi. The first guarded drive passed on the floor.
   ([results](docs/hardware.md#streaming-setup-follows-enumeration)).
 - **Software:** a typed adapter for the robot's controller: speed cap, each command
   expires after 0.5 s, a stop always wins, explicit re-arm; serial and HTTP
-  transports; a simulator. 193 tests; `mypy --strict` and `ruff` clean. HTTP has
-  driven the real robot on the floor; all other motion control is tested in
-  simulation only.
+  transports; a simulator; keyboard driving (teleop) that records every command
+  and reply to a CSV. 215 tests; `mypy --strict` and `ruff` clean. HTTP has
+  driven the real robot on the floor; all other motion control, teleop included,
+  is tested in simulation only.
 - **Not yet:** no stop-distance measurement or turn; the Jetson is not yet powered from its
-  battery bank; no keyboard driving (teleop), recording, perception or navigation
-  code.
+  battery bank; teleop not yet run on the robot; no camera recording, perception
+  or navigation code.
 - **Target for 19 November:** driving from the keyboard (teleop) with camera and
   feedback recorded, and an autonomous stop before an obstacle. Full go-to-goal and
   the ML comparison follow.
@@ -52,6 +53,10 @@ Python 3.12 and [uv](https://docs.astral.sh/uv/) with the pinned `uv.lock`:
   the serial route (`--port`) has not been tried on the robot.
 - `tools/ugv01_drive_check.py`: the three timed stops, each after a typed
   confirmation.
+- `src/ugv_nav/cli/teleop.py`: drive from the keyboard over Wi-Fi, run on the
+  Jetson in an SSH terminal: `PYTHONPATH=src .venv/bin/python -m ugv_nav.cli.teleop
+  --http <board address>`. Arrows or WASD drive, space stops, q quits. Writes
+  `recordings/teleop_<UTC>/link.csv` and prints the link-loss stops per minute.
 - `tools/realsense_check.py`, `tools/jetson_soak.py`: camera check and soak.
 
 Plain Python, no ROS; the planned modules are in [CLAUDE.md](CLAUDE.md). Raw data,

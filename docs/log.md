@@ -108,3 +108,9 @@ Dated history, newest at the bottom. Current state: `README.md`; measurements:
   stopped the robot whatever the 1.5 s link rule said. Found by review and shown in
   the simulator with failures that take time; not yet tested on the robot. Teleop
   now counts every stop the operator did not ask for, lease stops included.
+- **14 Nov, review and plan:** the repo was read as a reviewer would read it. Stale
+  facts were corrected, the README now opens with what exists and how to run the
+  tests, and two tests that could not fail were rewritten. Plan narrowed: by
+  19 Nov, one teleop drive on the floor with a turn and a recorded log, if time
+  allows. The stop distance, the camera, the autonomous stop and the code clean-up
+  listed in `CLAUDE.md` come after submission.

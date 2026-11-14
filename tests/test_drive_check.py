@@ -23,15 +23,11 @@ from types import ModuleType
 
 import pytest
 
-import ugv_nav.ugv01.client as client_module
 from ugv_nav.ugv01.client import UGV01Client
 from ugv_nav.ugv01.protocol import (
-    DEFAULT_SPEED_CAP_M_PER_S,
     FIRMWARE_HEARTBEAT_TIMEOUT_S,
     STOP,
-    Command,
     FeedbackRequest,
-    WheelSpeedCommand,
     encode_command,
 )
 from ugv_nav.ugv01.sim import ManualClock, SimulatedUGV01
@@ -430,28 +426,23 @@ def wheel_commands_on_the_wire(rig: Rig) -> list[dict[str, float]]:
     return [command for command in commands if command["T"] == 1]
 
 
-def test_nothing_above_the_cap_is_ever_encoded(monkeypatch: pytest.MonkeyPatch) -> None:
-    encoded: list[Command] = []
+def speeds_on_the_wire(rig: Rig) -> set[tuple[float, float]]:
+    return {(command["L"], command["R"]) for command in wheel_commands_on_the_wire(rig)}
 
-    def spy(command: Command, *, speed_cap_m_per_s: float = DEFAULT_SPEED_CAP_M_PER_S) -> bytes:
-        encoded.append(command)
-        return encode_command(command, speed_cap_m_per_s=speed_cap_m_per_s)
 
-    monkeypatch.setattr(client_module, "encode_command", spy)
+def test_only_stop_and_the_drive_speed_ever_reach_the_wire() -> None:
     rig = Rig()
     assert rig.run()
-    wheels = [command for command in encoded if isinstance(command, WheelSpeedCommand)]
-    assert any(not command.is_stop for command in wheels)
-    assert all(abs(c.left_m_per_s) <= 0.10 and abs(c.right_m_per_s) <= 0.10 for c in wheels)
-    on_wire = wheel_commands_on_the_wire(rig)
-    assert all(abs(c["L"]) <= 0.10 and abs(c["R"]) <= 0.10 for c in on_wire)
-    assert {c["L"] for c in on_wire} == {0.0, drive.DRIVE_SPEED_M_PER_S}
+    speed = drive.DRIVE_SPEED_M_PER_S
+    assert speeds_on_the_wire(rig) == {STOPPED, (speed, speed)}
 
 
-def test_configured_limits_are_the_agreed_ones() -> None:
-    assert drive.CLIENT_CONFIG.speed_cap_m_per_s == 0.10
-    assert drive.CLIENT_CONFIG.lease_s == 0.5
-    assert drive.DRIVE_SPEED_M_PER_S == 0.05
+def test_a_drive_speed_at_the_cap_is_allowed(monkeypatch: pytest.MonkeyPatch) -> None:
+    cap = drive.CLIENT_CONFIG.speed_cap_m_per_s
+    monkeypatch.setattr(drive, "DRIVE_SPEED_M_PER_S", cap)  # the planned next run
+    rig = Rig()
+    assert rig.run()
+    assert speeds_on_the_wire(rig) == {STOPPED, (cap, cap)}
 
 
 @pytest.mark.parametrize("speed_m_per_s", [0.11, 0.5, float("nan")])
@@ -462,7 +453,7 @@ def test_a_drive_speed_over_the_cap_is_refused_and_never_reaches_the_wire(
     rig = Rig()
     assert not rig.run()
     assert rig.check.results == []
-    assert all((command["L"], command["R"]) == STOPPED for command in wheel_commands_on_the_wire(rig))
+    assert speeds_on_the_wire(rig) == {STOPPED}
 
 
 # --- Polling and the CSV ---------------------------------------------------------

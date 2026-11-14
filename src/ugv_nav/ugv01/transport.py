@@ -161,7 +161,7 @@ class SerialTransport:
 
 
 DEFAULT_HTTP_TIMEOUT_S: Final = 0.3
-"""Longest wait for one HTTP reply; measured round trips on the home network were ~20-50 ms."""
+"""Longest wait for one HTTP reply; measured round trips: median about 20 ms, slowest 170 ms."""
 
 HttpGet = Callable[[str, float], bytes]
 """Performs one GET of a URL with a timeout and returns at most ``MAX_LINE_BYTES + 1`` body bytes."""

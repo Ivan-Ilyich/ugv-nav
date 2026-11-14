@@ -114,3 +114,7 @@ Dated history, newest at the bottom. Current state: `README.md`; measurements:
   19 Nov, one teleop drive on the floor with a turn and a recorded log, if time
   allows. The stop distance, the camera, the autonomous stop and the code clean-up
   listed in `CLAUDE.md` come after submission.
+- **14 Nov, teleop re-arm:** after any stop the operator did not ask for (no drive
+  key in time, link loss, an expired lease, a fault) the drive keys do nothing
+  until r is pressed, so a held or repeating key can never restart the robot.
+  Space still stops and the next drive key goes again. Simulator-tested only.

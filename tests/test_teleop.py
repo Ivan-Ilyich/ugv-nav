@@ -155,24 +155,83 @@ def test_ctrl_c_stops() -> None:
     assert rig.sim.track_speeds_m_per_s() == STOPPED and rig.last_wheel_line() == STOP_LINE
 
 
-def test_link_loss_stops_disarms_and_waits_for_a_new_key() -> None:
+def stopped_by_link_loss_with_the_key_held() -> Rig:
+    """Drive, lose the link past the 1.5 s timeout, get it back; the drive key is held throughout."""
     rig = Rig()
     rig.run_for(0.3)
     rig.press("w")
     rig.sim.set_link_up(False)
-    rig.hold("w", 2.0)  # past the 1.5 s link timeout, with the key still held
+    rig.hold("w", 2.0)
     status = rig.client.status()
     assert not status.armed and not status.link_up
-    assert rig.teleop.unwanted_stops == {"link_lost": 1}
     rig.sim.set_link_up(True)
+    rig.hold("w", 2.0)
+    assert rig.client.status().link_up
+    return rig
+
+
+def speeds_received_since(rig: Rig, index: int) -> set[tuple[float, float]]:
+    return {(event.left_m_per_s, event.right_m_per_s) for event in rig.sim.motion_log[index:]}
+
+
+def test_a_held_key_through_a_link_loss_and_recovery_does_not_move_the_robot(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    rig = Rig()
+    rig.run_for(0.3)
+    rig.press("w")
+    rig.sim.set_link_up(False)
+    rig.hold("w", 2.0)  # past the 1.5 s link timeout
+    assert rig.teleop.unwanted_stops == {"link_lost": 1}
     first = len(rig.sim.motion_log)
-    rig.run_for(2.0)  # link back, no key: the robot must not resume
+    rig.sim.set_link_up(True)
+    rig.hold("w", 3.0)  # link back, key still held
     assert rig.client.status().link_up and not rig.client.status().armed
-    assert {(e.left_m_per_s, e.right_m_per_s) for e in rig.sim.motion_log[first:]} == {STOPPED}
+    assert speeds_received_since(rig, first) == {STOPPED}
     assert rig.sim.track_speeds_m_per_s() == STOPPED
-    rig.press("w")  # re-armed by the operator
+    assert rig.teleop.unwanted_stops == {"link_lost": 1}
+    assert capsys.readouterr().out.splitlines() == ["Stopped: link lost. Press r to re-arm."]  # one line only
+
+
+def test_r_then_a_drive_key_moves_again() -> None:
+    rig = stopped_by_link_loss_with_the_key_held()
+    rig.press("r")
+    rig.press("w")
     assert rig.sim.track_speeds_m_per_s() == (S, S)
     assert rig.teleop.unwanted_stops == {"link_lost": 1}
+
+
+def test_r_alone_does_not_move_the_robot() -> None:
+    rig = stopped_by_link_loss_with_the_key_held()
+    first = len(rig.sim.motion_log)
+    rig.press("r", then_s=2.0)
+    assert speeds_received_since(rig, first) <= {STOPPED}
+    assert rig.sim.track_speeds_m_per_s() == STOPPED
+
+
+def test_r_while_the_link_is_down_does_not_re_arm() -> None:
+    rig = Rig()
+    rig.run_for(0.3)
+    rig.press("w")
+    rig.sim.set_link_up(False)
+    rig.hold("w", 2.0)
+    rig.hold("r", 0.5)  # no fresh feedback: refused
+    first = len(rig.sim.motion_log)
+    rig.sim.set_link_up(True)
+    rig.hold("w", 2.0)
+    assert speeds_received_since(rig, first) == {STOPPED}
+
+
+def test_a_drive_key_pressed_with_no_link_needs_r_once_the_link_is_back() -> None:
+    rig = Rig()
+    rig.sim.set_link_up(False)
+    rig.hold("w", 1.0)  # refused: the board has sent nothing yet
+    rig.sim.set_link_up(True)
+    rig.hold("w", 1.0)
+    assert rig.speeds_received() == {STOPPED} and not rig.teleop.unwanted_stops
+    rig.press("r")
+    rig.press("w")
+    assert rig.sim.track_speeds_m_per_s() == (S, S)
 
 
 def test_a_short_gap_does_not_stop_or_count() -> None:
@@ -194,9 +253,10 @@ def test_no_drive_key_for_the_timeout_stops_the_robot() -> None:
     rig.run_for(0.2)
     assert rig.sim.track_speeds_m_per_s() == STOPPED and rig.last_wheel_line() == STOP_LINE
     assert not rig.client.status().armed
-    assert not rig.teleop.unwanted_stops  # the operator let go: not an unwanted stop
-    rig.run_for(2.0)
-    assert rig.sim.track_speeds_m_per_s() == STOPPED  # and it stays stopped
+    assert rig.teleop.unwanted_stops == {"key_timeout": 1}
+    rig.hold("w", 2.0)
+    assert rig.sim.track_speeds_m_per_s() == STOPPED  # drive keys do nothing until r
+    rig.press("r")
     rig.press("w")
     assert rig.sim.track_speeds_m_per_s() == (S, S)
 
@@ -302,6 +362,8 @@ def test_a_lease_stop_counts_as_an_unwanted_stop() -> None:
     rig.run_for(0.05)
     assert rig.sim.track_speeds_m_per_s() == STOPPED and rig.last_wheel_line() == STOP_LINE
     assert rig.teleop.unwanted_stops == {"lease_expired": 1}
+    rig.hold("w", 1.0)
+    assert rig.sim.track_speeds_m_per_s() == STOPPED  # a held key does not restart it
 
 
 def test_space_and_q_are_not_unwanted_stops() -> None:

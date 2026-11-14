@@ -157,7 +157,7 @@ of arrival (`future_stamped`).
 
 ### Soak test (2 October 2026)
 
-20 minutes of streaming with CPU alignment. `tools/jetson_soak.py --minutes 20` (13:34–13:54 UTC; Jetson bare on the desk, stock
+20 minutes of streaming with CPU alignment. `tools/jetson_soak.py --minutes 20 --out <prefix>` (13:34–13:54 UTC; Jetson bare on the desk, stock
 fan, 25 W mode, official supply): depth + colour 848×480@30, gyro 200 Hz, accel
 100 Hz, every depth frame aligned to colour on the CPU (`rs.align`, no CUDA), no
 recording. First 10 s interval excluded:

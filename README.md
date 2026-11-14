@@ -29,7 +29,7 @@ Wi-Fi. The first guarded drive passed on the floor.
   of Wi-Fi requests failed; one aborted a step safely.
 - **Camera:** the D435i streams RGB, depth and IMU on the Jetson. A 20-minute soak
   held 30 fps with no lost frames at ~50 °C and ~5 W
-  ([results](docs/hardware.md#streaming-setup-follows-enumeration)).
+  ([results](docs/hardware.md#soak-test-2-october-2026)).
 - **Software:** a typed adapter for the robot's controller: speed cap, each command
   expires after 0.5 s, a stop always wins, explicit re-arm; serial and HTTP
   transports; a simulator; keyboard driving (teleop) that records every command

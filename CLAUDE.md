@@ -82,21 +82,10 @@ No heavyweight safety process; the care goes into **not damaging components**.
 - **Report failures and negative results plainly,** with numbers and examples.
   "ML didn't help" is an acceptable result.
 
-## Plan to 19 November: teleop with recording and an autonomous stop
+## Plan to 19 November (decided 14 November 2026)
 
-Target: teleop with recording, and an autonomous stop before an obstacle. Full
-go-to-goal moves to "After 19 November"; ML stays after the deadline.
-
-- **7–9 Nov:** tape-measured stop distance at 0.05 and 0.10 m/s; one
-  turn to confirm left/right mapping.
-- **10–12 Nov:** client stops and disarms only when no valid feedback has
-  arrived for 1.5 s (done 10 Nov; the 0.5 s lease is unchanged). The board's 3 s
-  heartbeat is the backstop; measured Wi-Fi gaps reach 0.7 s, so 0.5 s guaranteed
-  false stops. Teleop CLI recording every command and T:1001 (written 10 Nov,
-  simulator-tested; camera recording later, into the same session folder).
-- **13–16 Nov:** camera mounted; depth → "obstacle ahead" → stop, on a recording
-  first, then live.
-- **17–19 Nov:** README results, GIF, walkthrough rehearsal, submit.
+By 19 November: one teleop drive on the floor, with a turn and a recorded log, if
+time allows. Everything else comes after submission.
 
 ## Architecture (decided 13 October 2026): plain Python, no ROS
 
@@ -123,21 +112,26 @@ pose, and unknown space, are treated as unsafe. One config file per test.
 
 ## State
 
-See "Status" in `README.md`; dated history in `docs/log.md`.
+See "What exists today" in `README.md`; dated history in `docs/log.md`.
 
 ## Next steps
 
-1. **Stop distance**, at least 1 m clear ahead: repeat the drive check at 0.05 m/s and
+1. **Teleop on the robot, by 19 Nov if time allows** (`ugv_nav.cli.teleop`, run
+   command in `README.md`): one drive on the floor at 0.05 m/s with a turn, which
+   also confirms left/right. Keep the recorded `link.csv`, note the unwanted stops
+   per minute it prints, and record the result in `docs/hardware.md` and the README.
+
+After submission:
+
+2. **Stop distance**, at least 1 m clear ahead: repeat the drive check at 0.05 m/s and
    measure stop distance with a tape. Then the 0.10 m/s cap (change `DRIVE_SPEED_M_PER_S`).
-   Retry an aborted step with `--steps`. Run command: `docs/hardware.md`. Then one
-   turn to confirm left/right mapping.
-2. **Client:** test a real Wi-Fi loss and reconnect with the 1.5 s link timeout,
-   and find out why 0.78 % of HTTP requests fail.
-3. **Teleop on the robot** (`ugv_nav.cli.teleop`, run command in `README.md`): first
-   drive at 0.05 m/s; note the link-loss stops per minute it prints. Then camera
-   recording into the same session folder (`sensors/`). A recording counts when
-   its replay matches frame counts and feedback events and shows dropped or stale data.
-4. Mount the D435i on the robot.
+   Retry an aborted step with `--steps`. Run command: `docs/hardware.md`.
+3. **Client:** test a real Wi-Fi loss and reconnect (the 1.5 s link timeout and the
+   0.2 s request timeout), and find out why 0.78 % of HTTP requests fail.
+4. **Camera:** mount the D435i on the robot, then record it into the teleop session
+   folder (`sensors/`). A recording counts when its replay matches frame counts and
+   feedback events and shows dropped or stale data. Then depth → "obstacle ahead" →
+   stop, on a recording first, then live.
 5. **Power:** inspect the PD-to-barrel cable (checks: `docs/hardware.md`, PB205 row),
    then run the Jetson from the bank.
 6. Find out why the board's pitch reads about +10° on a level robot.
@@ -145,7 +139,29 @@ See "Status" in `README.md`; dated history in `docs/log.md`.
 
 ## After 19 November
 
-Full go-to-goal in the room: from a start mark to a goal mark (~3–4 m), stopping or
+Code clean-up left from the 14 November review, with no change in behaviour:
+
+- `tools/ugv01_drive_check.py`: use `LinkRecorder` and the stop code in `src/` in
+  place of its own copies; add `--speed`.
+- Camera tools: split `capture` and `soak`, share the stale-sample filter, test the
+  frame-gap counting, declare numpy and pyrealsense2, and start `tegrastats` inside
+  the `try`.
+- Mount scripts: read the sizes from `mount.py`, make `checks()` assert, and drop or
+  document `render.py`.
+- Unused code: `MotionGuard.config`, `ClientStatus.lines_read`, the simulator's
+  `T:143` switch.
+- Names: "wheel" in the code against "track" in the notes; `_heartbeat_latched`;
+  `SimulatedUGV01._advance`; `UGV01Client._now`, which also writes STOP.
+- A one-line reason for each bare limit (`ClientConfig`, `MIN_LEASE_S`, `MAX_LEASE_S`,
+  the HTTP timeout range, `parents[3]` in `writer.py`).
+- Shorten the docstrings that carry history (`client.py`, `transport.py`, the drive
+  check). Decide whether to keep `SerialTransport`.
+- `ruff format` with a set line length, in a commit of its own.
+- Tests still missing: STOP resent while feedback shows motion; a drive key with no
+  link; the CSV's `send_failed` and `invalid_feedback` rows; that `run()` sets
+  `minutes`.
+
+Then full go-to-goal in the room: from a start mark to a goal mark (~3–4 m), stopping or
 steering around one or two boxes. Pose from the board's track speeds (from its
 encoders) + gyro yaw (dead reckoning): check the speeds are good enough
 ([feedback](docs/ugv01-protocol.md#feedback-the-adapter-parses)), average the gyro

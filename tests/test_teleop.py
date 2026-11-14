@@ -163,7 +163,7 @@ def test_link_loss_stops_disarms_and_waits_for_a_new_key() -> None:
     rig.hold("w", 2.0)  # past the 1.5 s link timeout, with the key still held
     status = rig.client.status()
     assert not status.armed and not status.link_up
-    assert rig.teleop.link_loss_stops == 1
+    assert rig.teleop.unwanted_stops == {"link_lost": 1}
     rig.sim.set_link_up(True)
     first = len(rig.sim.motion_log)
     rig.run_for(2.0)  # link back, no key: the robot must not resume
@@ -172,7 +172,7 @@ def test_link_loss_stops_disarms_and_waits_for_a_new_key() -> None:
     assert rig.sim.track_speeds_m_per_s() == STOPPED
     rig.press("w")  # re-armed by the operator
     assert rig.sim.track_speeds_m_per_s() == (S, S)
-    assert rig.teleop.link_loss_stops == 1
+    assert rig.teleop.unwanted_stops == {"link_lost": 1}
 
 
 def test_a_short_gap_does_not_stop_or_count() -> None:
@@ -183,7 +183,7 @@ def test_a_short_gap_does_not_stop_or_count() -> None:
     rig.hold("w", 0.7)  # the longest Wi-Fi feedback gap measured
     rig.sim.set_link_up(True)
     rig.hold("w", 0.5)
-    assert rig.sim.track_speeds_m_per_s() == (S, S) and rig.teleop.link_loss_stops == 0
+    assert rig.sim.track_speeds_m_per_s() == (S, S) and not rig.teleop.unwanted_stops
 
 
 def test_no_drive_key_for_the_timeout_stops_the_robot() -> None:
@@ -193,7 +193,8 @@ def test_no_drive_key_for_the_timeout_stops_the_robot() -> None:
     assert rig.sim.track_speeds_m_per_s() == (S, S)  # still inside the 1.0 s
     rig.run_for(0.2)
     assert rig.sim.track_speeds_m_per_s() == STOPPED and rig.last_wheel_line() == STOP_LINE
-    assert not rig.client.status().armed and rig.teleop.link_loss_stops == 0
+    assert not rig.client.status().armed
+    assert not rig.teleop.unwanted_stops  # the operator let go: not an unwanted stop
     rig.run_for(2.0)
     assert rig.sim.track_speeds_m_per_s() == STOPPED  # and it stays stopped
     rig.press("w")
@@ -293,11 +294,33 @@ def test_space_stops_even_right_after_an_escape(typed: str) -> None:
     assert rig.sim.track_speeds_m_per_s() == STOPPED and rig.last_wheel_line() == STOP_LINE
 
 
-def test_summary_gives_count_and_rate() -> None:
+def test_a_lease_stop_counts_as_an_unwanted_stop() -> None:
     rig = Rig()
-    rig.teleop.link_loss_stops = 3
+    rig.run_for(0.3)
+    rig.press("w", then_s=0.2)
+    rig.clock.advance(0.6)  # the loop stalls for longer than the 0.5 s lease
+    rig.run_for(0.05)
+    assert rig.sim.track_speeds_m_per_s() == STOPPED and rig.last_wheel_line() == STOP_LINE
+    assert rig.teleop.unwanted_stops == {"lease_expired": 1}
+
+
+def test_space_and_q_are_not_unwanted_stops() -> None:
+    rig = Rig()
+    rig.run_for(0.3)
+    rig.press("w")
+    rig.press(" ")
+    rig.press("w")
+    rig.keys.append("q")
+    rig.teleop.run()
+    assert not rig.teleop.unwanted_stops
+    assert rig.teleop.summary() == f"Unwanted stops: 0 in {rig.teleop.minutes:.1f} min (0.00 per minute)"
+
+
+def test_summary_gives_count_rate_and_reasons() -> None:
+    rig = Rig()
+    rig.teleop.unwanted_stops.update(link_lost=2, lease_expired=1)
     rig.teleop.minutes = 2.0
-    assert rig.teleop.summary() == "Link-loss stops: 3 in 2.0 min (1.50 per minute)"
+    assert rig.teleop.summary() == "Unwanted stops: 3 in 2.0 min (1.50 per minute): lease_expired 1, link_lost 2"
 
 
 def test_csv_records_every_sent_line_and_every_feedback_with_monotonic_times() -> None:

@@ -22,7 +22,9 @@ a new ``arm()`` and command.
 
 Feedback age is the only link-health rule. Transport errors (OSError) are
 recorded in ``io_error`` and never propagate; a failed request already shows as
-a feedback gap. When the link returns, a stop is written at once: stops sent
+a feedback gap. A failed request also blocks the caller for the transport's
+timeout, so two of them in one tick must fit inside the lease, or the lease
+runs out first. When the link returns, a stop is written at once: stops sent
 during an outage never arrived, and the board keeps its last setpoint until its
 heartbeat expires (about 3 s).
 

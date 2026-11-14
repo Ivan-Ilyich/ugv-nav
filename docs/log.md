@@ -103,3 +103,8 @@ Dated history, newest at the bottom. Current state: `README.md`; measurements:
   (`--key-timeout`), so a frozen SSH session cannot leave it driving: hold the key
   or keep pressing it. Escape sequences other than the four arrows are ignored
   whole; before, Shift+Up was read as "a" and F4 as "s". Simulator-tested only.
+- **14 Nov, HTTP timeout 0.3 s → 0.2 s:** the client sends two requests per tick,
+  and two 0.3 s timeouts (0.6 s) outlasted the 0.5 s lease, so a Wi-Fi gap still
+  stopped the robot whatever the 1.5 s link rule said. Found by review and shown in
+  the simulator with failures that take time; not yet tested on the robot. Teleop
+  now counts every stop the operator did not ask for, lease stops included.

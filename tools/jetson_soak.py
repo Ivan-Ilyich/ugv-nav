@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sustained-load soak test for the Jetson + D435i.
+"""Streaming soak test for the Jetson + D435i.
 
 Streams depth, colour and (when exposed) IMU for a fixed time while aligning every
 depth frame to colour on the CPU. Logs one JSON line per interval and prints a final

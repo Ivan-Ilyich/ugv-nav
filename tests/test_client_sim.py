@@ -13,6 +13,7 @@ from ugv_nav.ugv01.client import ClientConfig, ClientStatus, UGV01Client
 from ugv_nav.ugv01.guard import StopReason, SubmitResult
 from ugv_nav.ugv01.protocol import STOP, FeedbackRequest, SourceMode, encode_command
 from ugv_nav.ugv01.sim import ManualClock, SimulatedUGV01
+from ugv_nav.ugv01.transport import DEFAULT_HTTP_TIMEOUT_S
 
 TICK_S = 0.02  # the caller's loop; the client itself writes at most every 0.1 s
 STOPPED = (0.0, 0.0)
@@ -255,6 +256,47 @@ def test_transport_errors_show_as_a_feedback_gap_and_never_raise() -> None:
     assert status.link_up and not status.armed  # stays disarmed until arm()
     assert rig.client.send_wheel_speeds(0.08, 0.08) is SubmitResult.REJECTED_NOT_ARMED
     assert rig.sim.track_speeds_m_per_s() == STOPPED and rig.sim.heartbeat_stops == 0
+
+
+class TimedOutRequests:
+    """The simulated board behind a link where, during an outage, each request fails after ``timeout_s``."""
+
+    def __init__(self, sim: SimulatedUGV01, clock: ManualClock, timeout_s: float) -> None:
+        self._sim = sim
+        self._clock = clock
+        self._timeout_s = timeout_s
+        self.outage_until_s = -math.inf
+        self.source_mode: SourceMode = sim.source_mode
+
+    def write_line(self, line: bytes) -> None:
+        if self._clock() < self.outage_until_s:
+            self._clock.advance(self._timeout_s)  # a real timeout blocks the caller this long
+            raise TimeoutError("timed out")
+        self._sim.write_line(line)
+
+    def read_line(self, timeout_s: float) -> bytes | None:
+        return self._sim.read_line(timeout_s)
+
+    def close(self) -> None:
+        self._sim.close()
+
+
+@pytest.mark.parametrize(("timeout_s", "stops"), [(DEFAULT_HTTP_TIMEOUT_S, False), (0.3, True)])
+def test_timed_out_requests_must_fit_inside_the_lease(timeout_s: float, stops: bool) -> None:
+    """A tick sends two requests. At 0.2 s each, two timeouts fit in the 0.5 s lease; at 0.3 s they do not."""
+    rig = Rig()
+    link = TimedOutRequests(rig.sim, rig.clock, timeout_s)
+    rig.client = UGV01Client(link, clock=rig.clock)
+    rig.start_moving(0.08, 0.08)
+    link.outage_until_s = rig.now() + 0.7  # the longest Wi-Fi feedback gap measured (0.72 s)
+    status = rig.run(1.5, planner=(0.08, 0.08))
+    assert status.link_up and status.io_error is not None
+    assert status.armed is not stops
+    if stops:
+        assert status.stop_reason is StopReason.LEASE_EXPIRED
+        assert rig.sim.track_speeds_m_per_s() == STOPPED
+    else:
+        assert rig.sim.track_speeds_m_per_s() == (0.08, 0.08) and rig.sim.heartbeat_stops == 0
 
 
 def test_malformed_board_output_is_tolerated() -> None:

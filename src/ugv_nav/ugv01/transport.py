@@ -160,8 +160,10 @@ class SerialTransport:
         self.close()
 
 
-DEFAULT_HTTP_TIMEOUT_S: Final = 0.3
-"""Longest wait for one HTTP reply; measured round trips: median about 20 ms, slowest 170 ms."""
+DEFAULT_HTTP_TIMEOUT_S: Final = 0.2
+"""How long one HTTP request waits before it fails. The client sends two per tick, and two
+timeouts (0.4 s) must fit inside the 0.5 s lease. Measured round trips: median about 20 ms,
+slowest 170 ms."""
 
 HttpGet = Callable[[str, float], bytes]
 """Performs one GET of a URL with a timeout and returns at most ``MAX_LINE_BYTES + 1`` body bytes."""

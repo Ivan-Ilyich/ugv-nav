@@ -17,7 +17,8 @@ robot moves again only on a new drive key, which re-arms the client; a key that
 is still held counts as one.
 
 Every line sent and every T:1001 read goes to ``recordings/teleop_<UTC>/link.csv``.
-At exit it prints how many link-loss stops there were, and how many per minute.
+At exit it prints how many stops the operator did not ask for (link loss, an
+expired lease), and how many per minute.
 """
 
 from __future__ import annotations
@@ -30,6 +31,7 @@ import sys
 import termios
 import time
 import tty
+from collections import Counter
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -43,7 +45,6 @@ from ugv_nav.recording.writer import (
     new_session_dir,
 )
 from ugv_nav.ugv01.client import ClientConfig, UGV01Client
-from ugv_nav.ugv01.guard import StopReason
 from ugv_nav.ugv01.protocol import DEFAULT_SPEED_CAP_M_PER_S
 from ugv_nav.ugv01.transport import HttpTransport
 
@@ -185,7 +186,8 @@ class Teleop:
         """An escape sequence cut off at the end of the last read."""
         self._refused = False
         """The "not driving" line has been printed; a held key must not repeat it."""
-        self.link_loss_stops = 0
+        self.unwanted_stops: Counter[str] = Counter()
+        """Stops the operator did not ask for, counted by reason (``link_lost``, ``lease_expired``)."""
         self.minutes = 0.0
         """Length of the session, set when ``run`` returns."""
 
@@ -222,17 +224,18 @@ class Teleop:
         status = self._client.tick()
         if self._target is not None and not status.armed:
             self._target = None  # never resume on its own: the next drive key re-arms
-            if status.stop_reason is StopReason.LINK_LOST:
-                self.link_loss_stops += 1
-                print(f"Link lost: stopped ({self.link_loss_stops} so far). Press a drive key to go on.")
-            else:
-                print(f"Stopped: {status.stop_reason}. Press a drive key to go on.")
+            reason = status.stop_reason.value if status.stop_reason is not None else "unknown"
+            self.unwanted_stops[reason] += 1
+            print(f"Stopped ({reason}); {self.unwanted_stops.total()} unwanted so far. Press a drive key to go on.")
         return True
 
     def summary(self) -> str:
-        """The link-loss count and rate, for the exit message."""
-        rate = self.link_loss_stops / self.minutes if self.minutes > 0 else 0.0
-        return f"Link-loss stops: {self.link_loss_stops} in {self.minutes:.1f} min ({rate:.2f} per minute)"
+        """How many stops the operator did not ask for, their rate and their reasons, for the exit message."""
+        total = self.unwanted_stops.total()
+        rate = total / self.minutes if self.minutes > 0 else 0.0
+        text = f"Unwanted stops: {total} in {self.minutes:.1f} min ({rate:.2f} per minute)"
+        reasons = ", ".join(f"{reason} {count}" for reason, count in sorted(self.unwanted_stops.items()))
+        return f"{text}: {reasons}" if reasons else text
 
     def _drive(self, speeds: tuple[float, float], now_s: float) -> None:
         if not self._client.arm():

@@ -107,11 +107,11 @@ on two OS versions for nothing a reviewer can see.
 ugv_nav/
   ugv01/        protocol, transport, guard (lease/stop/re-arm), client, sim   [exists]
   sensors/      realsense.py — frames keyed by (number, timestamp), IMU sync
-  recording/    writer.py, reader.py, manifest (JSON)
+  recording/    writer.py [exists], reader.py, manifest (JSON)
   perception/   obstacles.py — depth → ground plane → obstacle grid
   nav/          pose.py (odometry + gyro), planner.py (go-to-goal, stop/steer),
                 loop.py (sense → plan → bounded command at a fixed rate)
-  cli/          teleop, record, replay, drive
+  cli/          teleop [exists], record, replay, drive
 ```
 
 Make units, frame, timestamp, source (hardware or simulation) and validity explicit;

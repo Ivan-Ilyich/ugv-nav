@@ -279,7 +279,7 @@ guard disarmed. The host's STOP reached the board about 0.5 s after the last goo
 - At a 0.05 m/s command the readings average about 0.05 m/s, and the owner saw both
   tracks run forward.
 - 68 of 8,760 HTTP requests failed (0.78 %), in irregular bursts. Feedback gaps reached
-  0.72 s, and 15 were over the client's 0.5 s link timeout. Any failed request during a
-  drive stops it.
+  0.72 s, and 15 were over the client's link timeout, which was 0.5 s then. At the
+  time any failed request during a drive stopped it (both changed on 10 November).
 - Board pitch reads about +10°, but the owner says the robot is not tilted. Cause
   unknown.

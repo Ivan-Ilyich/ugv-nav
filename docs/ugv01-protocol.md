@@ -102,7 +102,7 @@ Measured so far: [first contact](hardware.md#ugv01-first-contact-19-october-2026
 they confirm are marked "measured" above.
 
 Not yet measured: the firmware version; side mapping and real track width; loop
-period; floor stop and overshoot, and any lurch on resume; a real Wi-Fi loss;
+period; stop distance and overshoot, and any lurch on resume; a real Wi-Fi loss;
 drivetrain constants (from source: wheel diameter 0.0523 m, 1092 counts/rev, track
 width 0.141 m). Serial only: baud, device node, DTR/RTS reset, echo defaults, cable
 pull.

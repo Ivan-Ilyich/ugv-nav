@@ -1,67 +1,94 @@
 # UGV Nav
 
-A personal project to build a small tracked robot that will drive itself to a goal
-in a measured, supervised area (first a room, then a balcony), avoid obstacles and
-no-go regions, and stop on command or when valid control or sensor input is lost.
-A classical (geometry-only) baseline comes first. Then one ML component will be
-added and compared with it on route success, interventions, unsafe attempts, time
-and compute cost. Failures are reported, and "ML adds no benefit" is a valid result.
+Python code that drives a small tracked robot (a Waveshare UGV01) over Wi-Fi and
+makes sure it stops when something goes wrong. It is the first part of a
+self-driving robot project, described [further down](#the-goal). The tests need
+no robot: `uv run pytest -q`.
+
+## What exists today (14 November 2026)
+
+- **An adapter for the robot's controller board** (`src/ugv_nav/ugv01/`,
+  [protocol notes](docs/ugv01-protocol.md)). It caps the speed, lets every command
+  expire after 0.5 s (its lease), makes a stop always win, and needs an explicit
+  re-arm before the robot moves again. It reaches the board over Wi-Fi (HTTP); a
+  serial route is written but not tried on the robot. A simulated board stands in
+  for the robot in the tests.
+- **Driving from the keyboard (teleop)**, with every command and reply recorded
+  to a CSV. The robot stops when no drive key has arrived for 1.0 s. Written and
+  tested in the simulator; not yet run on the robot.
+- **One drive on the real robot**, on the floor, straight ahead at 0.05 m/s
+  (6 November, [results](docs/hardware.md#first-guarded-drive-6-november-2026)).
+  The drive ran, and three ways of stopping were timed, one trial each:
+
+  | What stopped the tracks | Time until the speed reading was still |
+  | --- | --- |
+  | The host sent a stop | 0.26 s to the first still reading. The tool printed 1.33 s, because two stray readings came later; nothing was seen to move |
+  | The command's lease ran out, so the client sent a stop | 0.26 s |
+  | The host went silent, so only the board's own 3 s timeout (its heartbeat) could act | 3.26 s after the last command |
+
+  0.78 % of the Wi-Fi requests failed; one aborted a step safely.
+- **Camera checks.** The D435i streams colour, depth and motion (IMU) data on the
+  Jetson. A 20-minute streaming test held 30 fps with no lost frames at ~50 °C and
+  ~5 W ([results](docs/hardware.md#soak-test-2-october-2026)). The camera tools are
+  bench scripts without tests.
+- **Not yet:** teleop on the robot, a turn, a stop distance, the 0.10 m/s speed, a
+  real Wi-Fi loss, camera recording, perception, navigation, and the Jetson on
+  its battery bank. Everything changed since the 6 November drive (the 1.5 s link
+  rule, the 0.2 s request timeout, teleop) is tested in simulation only.
+- **Next, by 19 November if time allows:** one teleop drive on the floor, with a
+  turn and a recorded log. Everything else comes after.
+
+## Run the tests
+
+Python 3.12 and [uv](https://docs.astral.sh/uv/), with the pinned `uv.lock`:
+
+    uv run pytest -q     # 252 tests, all against the simulated board or fakes
+    uv run mypy          # strict; covers src/, tests/ and the two robot tools
+    uv run ruff check .
+
+## Where things are
+
+- `src/ugv_nav/ugv01/`: the adapter and the simulated board.
+- `src/ugv_nav/cli/teleop.py`: keyboard driving over Wi-Fi. Run it on the Jetson
+  in an SSH terminal: `PYTHONPATH=src .venv/bin/python -m ugv_nav.cli.teleop
+  --http <board address>`. Hold an arrow or WASD key to drive, space stops, q
+  quits. It writes `recordings/teleop_<UTC>/link.csv` and prints how many stops
+  per minute the operator did not ask for.
+- `tools/ugv01_probe.py`: read-only check of the board over Wi-Fi (`--http`); the
+  serial route (`--port`) has not been tried on the robot.
+- `tools/ugv01_drive_check.py`: the three timed stops, each after a typed
+  confirmation.
+- `tools/realsense_check.py`, `tools/jetson_soak.py`: camera check and streaming
+  test. Bench scripts for the Jetson: no tests and no type check. The same goes
+  for the mount scripts in `hardware/`.
+
+Plain Python, no ROS; the planned modules are in [CLAUDE.md](CLAUDE.md). Raw data,
+weights and credentials stay out of git.
+
+## The goal
+
+A small tracked robot that drives itself to a goal in a measured, supervised area
+(first a room, then a balcony), avoids obstacles and no-go regions, and stops on
+command or when control or sensor input is lost. First comes a version that uses
+geometry only, with no ML. Then one ML part is added and compared with it: route
+success, how often a person has to step in, unsafe attempts, time and compute
+cost. Failures are reported, and "ML adds no benefit" is a valid result. None of
+this is built yet.
 
 **Candidate ML task:** visual traversability (which ground can this robot drive
 on?). No model, architecture or dataset is chosen yet; see the
 [assessment](docs/plan.md#ml-task-decision).
 
-**Hardware:** Waveshare UGV01 tracked robot (stock controller and drivetrain), NVIDIA
-Jetson Orin Nano Super 8 GB, RealSense D435i camera, UGREEN PB205 power bank (planned
-Jetson power) and a printed mount modelled in Python
+## Hardware
+
+Waveshare UGV01 tracked robot (stock controller and drivetrain), NVIDIA Jetson Orin
+Nano Super 8 GB, RealSense D435i camera, UGREEN PB205 power bank (planned Jetson
+power) and a printed mount modelled in Python
 ([`hardware/jetson-bank-mount/`](hardware/jetson-bank-mount/)). Development and local
 ML on a MacBook Pro M4 (48 GB); the Jetson is flashed from a ThinkPad P50 (Ubuntu).
 
-## Status (10 November 2026)
+## More
 
-The Jetson sits on the robot's mount and the robot's controller answers over
-Wi-Fi. The first guarded drive passed on the floor.
-
-- **Stops at 0.05 m/s on the floor** ([results](docs/hardware.md#first-guarded-drive-6-november-2026)):
-  the tracks stopped 0.26 s after a host stop, 0.26 s after the stop the client
-  sends when a command's 0.5 s lease runs out, and 3.26 s after the last command
-  when only the controller's 3 s timeout could stop them. One trial each. 0.78 %
-  of Wi-Fi requests failed; one aborted a step safely.
-- **Camera:** the D435i streams RGB, depth and IMU on the Jetson. A 20-minute soak
-  held 30 fps with no lost frames at ~50 °C and ~5 W
-  ([results](docs/hardware.md#soak-test-2-october-2026)).
-- **Software:** a typed adapter for the robot's controller: speed cap, each command
-  expires after 0.5 s, a stop always wins, explicit re-arm; serial and HTTP
-  transports; a simulator; keyboard driving (teleop) that records every command
-  and reply to a CSV. 215 tests; `mypy --strict` and `ruff` clean. HTTP has
-  driven the real robot on the floor; all other motion control, teleop included,
-  is tested in simulation only.
-- **Not yet:** no stop-distance measurement or turn; the Jetson is not yet powered from its
-  battery bank; teleop not yet run on the robot; no camera recording, perception
-  or navigation code.
-- **Target for 19 November:** driving from the keyboard (teleop) with camera and
-  feedback recorded, and an autonomous stop before an obstacle. Full go-to-goal and
-  the ML comparison follow.
-
-## Working locally
-
-Python 3.12 and [uv](https://docs.astral.sh/uv/) with the pinned `uv.lock`:
-`uv run pytest -q`, `uv run mypy`, `uv run ruff check .`.
-
-- `src/ugv_nav/ugv01/`: adapter and simulator ([protocol notes](docs/ugv01-protocol.md)).
-- `tools/ugv01_probe.py`: read-only check of the controller over Wi-Fi (`--http`);
-  the serial route (`--port`) has not been tried on the robot.
-- `tools/ugv01_drive_check.py`: the three timed stops, each after a typed
-  confirmation.
-- `src/ugv_nav/cli/teleop.py`: drive from the keyboard over Wi-Fi, run on the
-  Jetson in an SSH terminal: `PYTHONPATH=src .venv/bin/python -m ugv_nav.cli.teleop
-  --http <board address>`. Arrows or WASD drive, space stops, q quits. Writes
-  `recordings/teleop_<UTC>/link.csv` and prints the link-loss stops per minute.
-- `tools/realsense_check.py`, `tools/jetson_soak.py`: camera check and soak.
-
-Plain Python, no ROS; the planned modules are in [CLAUDE.md](CLAUDE.md). Raw data,
-weights and credentials stay out of git.
-
-More: [log](docs/log.md), [hardware](docs/hardware.md), [plan](docs/plan.md),
+[Log](docs/log.md), [hardware results](docs/hardware.md), [plan](docs/plan.md),
 [code reuse](docs/reuse.md), [conventions](AGENTS.md), [decisions](CLAUDE.md).
-Developed with an AI coding assistant.
+A personal project, developed with an AI coding assistant.

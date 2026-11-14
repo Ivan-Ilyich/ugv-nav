@@ -23,12 +23,14 @@ STOP_LINE = encode_command(STOP)
 POLL_LINE = encode_command(FeedbackRequest.BASE)
 CTRL_C = "<Ctrl+C>"
 S = teleop.DEFAULT_SPEED_M_PER_S
+KEY_TIMEOUT_S = teleop.DEFAULT_KEY_TIMEOUT_S
+KEY_REPEAT_S = 0.05  # a held key arrives again about this often
 
 
 class Rig:
     """Teleop, client, recorder and simulated board on one manual clock, with scripted keys."""
 
-    def __init__(self, speed_m_per_s: float = S) -> None:
+    def __init__(self, speed_m_per_s: float = S, key_timeout_s: float = KEY_TIMEOUT_S) -> None:
         self.clock = ManualClock(100.0)
         self.sim = SimulatedUGV01(self.clock, echo=False)  # HTTP has no echo
         self.csv = io.StringIO()
@@ -36,7 +38,12 @@ class Rig:
         self.client = UGV01Client(recorder, teleop.CLIENT_CONFIG, clock=self.clock)
         self.keys: list[str] = []
         self.teleop = teleop.Teleop(
-            self.client, read_keys=self.read_keys, speed_m_per_s=speed_m_per_s, sleep=self.sleep, clock=self.clock
+            self.client,
+            read_keys=self.read_keys,
+            speed_m_per_s=speed_m_per_s,
+            key_timeout_s=key_timeout_s,
+            sleep=self.sleep,
+            clock=self.clock,
         )
 
     def sleep(self, duration_s: float) -> None:
@@ -54,6 +61,13 @@ class Rig:
         self.keys.append(key)
         self.run_for(then_s)
 
+    def hold(self, key: str, duration_s: float) -> None:
+        """Keep ``key`` arriving for ``duration_s``, as a held key does."""
+        end_s = self.clock() + duration_s
+        while self.clock() < end_s:
+            self.keys.append(key)
+            self.run_for(KEY_REPEAT_S)
+
     def run_for(self, duration_s: float) -> None:
         end_s = self.clock() + duration_s
         while self.clock() < end_s:
@@ -61,6 +75,10 @@ class Rig:
 
     def last_wheel_line(self) -> bytes:
         return [line for line in self.sim.host_lines if line != POLL_LINE][-1]
+
+    def speeds_received(self) -> set[tuple[float, float]]:
+        """Every pair of track speeds the board was ever sent."""
+        return {(event.left_m_per_s, event.right_m_per_s) for event in self.sim.motion_log}
 
     def rows(self) -> list[dict[str, str]]:
         return list(csv.DictReader(io.StringIO(self.csv.getvalue())))
@@ -83,7 +101,7 @@ class Rig:
 def test_drive_keys_map_to_track_speeds(key: str, speeds: tuple[float, float]) -> None:
     rig = Rig()
     rig.run_for(0.3)  # polled feedback brings the link up
-    rig.press(key, then_s=1.0)  # longer than the 0.5 s lease: the loop keeps renewing it
+    rig.press(key, then_s=0.8)  # longer than the 0.5 s lease: the loop keeps renewing it
     assert rig.sim.track_speeds_m_per_s() == speeds
 
 
@@ -92,7 +110,7 @@ def test_every_command_sent_is_within_the_cap_and_other_keys_do_nothing() -> Non
     rig.run_for(0.3)
     rig.press("x")
     rig.press("1")
-    assert {(e.left_m_per_s, e.right_m_per_s) for e in rig.sim.motion_log} == {STOPPED}  # only the client's stops
+    assert rig.speeds_received() == {STOPPED}  # only the client's stops
     for key in "wasd":
         rig.press(key)
     speeds = [abs(v) for event in rig.sim.motion_log for v in (event.left_m_per_s, event.right_m_per_s)]
@@ -142,7 +160,7 @@ def test_link_loss_stops_disarms_and_waits_for_a_new_key() -> None:
     rig.run_for(0.3)
     rig.press("w")
     rig.sim.set_link_up(False)
-    rig.run_for(2.0)  # past the 1.5 s link timeout
+    rig.hold("w", 2.0)  # past the 1.5 s link timeout, with the key still held
     status = rig.client.status()
     assert not status.armed and not status.link_up
     assert rig.teleop.link_loss_stops == 1
@@ -162,10 +180,117 @@ def test_a_short_gap_does_not_stop_or_count() -> None:
     rig.run_for(0.3)
     rig.press("w")
     rig.sim.set_link_up(False)
-    rig.run_for(0.7)  # the longest Wi-Fi feedback gap measured
+    rig.hold("w", 0.7)  # the longest Wi-Fi feedback gap measured
     rig.sim.set_link_up(True)
-    rig.run_for(0.5)
+    rig.hold("w", 0.5)
     assert rig.sim.track_speeds_m_per_s() == (S, S) and rig.teleop.link_loss_stops == 0
+
+
+def test_no_drive_key_for_the_timeout_stops_the_robot() -> None:
+    rig = Rig()
+    rig.run_for(0.3)
+    rig.press("w", then_s=0.9)
+    assert rig.sim.track_speeds_m_per_s() == (S, S)  # still inside the 1.0 s
+    rig.run_for(0.2)
+    assert rig.sim.track_speeds_m_per_s() == STOPPED and rig.last_wheel_line() == STOP_LINE
+    assert not rig.client.status().armed and rig.teleop.link_loss_stops == 0
+    rig.run_for(2.0)
+    assert rig.sim.track_speeds_m_per_s() == STOPPED  # and it stays stopped
+    rig.press("w")
+    assert rig.sim.track_speeds_m_per_s() == (S, S)
+
+
+def test_a_frozen_input_stops_the_robot() -> None:
+    """A frozen SSH session sends no more bytes and no end of input: the held key just stops arriving."""
+    rig = Rig()
+    rig.run_for(0.3)
+    rig.hold("w", 3.0)
+    assert rig.sim.track_speeds_m_per_s() == (S, S)  # a held key drives on past the timeout
+    frozen_s = rig.clock()
+    rig.run_for(KEY_TIMEOUT_S + 0.5)
+    assert rig.sim.track_speeds_m_per_s() == STOPPED and rig.last_wheel_line() == STOP_LINE
+    stop_s = next(event.time_s for event in rig.sim.motion_log if event.time_s > frozen_s)
+    assert stop_s - frozen_s <= KEY_TIMEOUT_S + KEY_REPEAT_S
+
+
+def test_a_key_that_does_not_drive_does_not_keep_the_robot_going() -> None:
+    rig = Rig()
+    rig.run_for(0.3)
+    rig.press("w", then_s=0.1)
+    rig.hold("x", KEY_TIMEOUT_S + 0.2)
+    assert rig.sim.track_speeds_m_per_s() == STOPPED
+
+
+def test_the_key_timeout_can_be_set() -> None:
+    rig = Rig(key_timeout_s=0.3)
+    rig.run_for(0.3)
+    rig.press("w", then_s=0.2)
+    assert rig.sim.track_speeds_m_per_s() == (S, S)
+    rig.run_for(0.2)
+    assert rig.sim.track_speeds_m_per_s() == STOPPED
+
+
+@pytest.mark.parametrize("key_timeout_s", [0.0, -1.0, 5.1, float("nan")])
+def test_a_key_timeout_outside_its_range_is_refused(key_timeout_s: float) -> None:
+    with pytest.raises(ValueError):
+        Rig(key_timeout_s=key_timeout_s)
+
+
+@pytest.mark.parametrize(
+    "sequence",
+    [
+        "\x1b[1;2A",  # Shift+Up, Down, Right, Left
+        "\x1b[1;2B",
+        "\x1b[1;2C",
+        "\x1b[1;2D",
+        "\x1b[1;5A",  # Ctrl+Up
+        "\x1b[1;3D",  # Alt+Left
+        "\x1b\x1b[A",  # Alt+Up on some terminals
+        "\x1bOP",  # F1 to F4
+        "\x1bOQ",
+        "\x1bOR",
+        "\x1bOS",
+        "\x1b[15~",  # F5, F6, F12
+        "\x1b[17~",
+        "\x1b[24~",
+        "\x1b[[A",  # F1 on the Linux console
+        "\x1b[3~",  # Delete, Home, End
+        "\x1b[H",
+        "\x1b[F",
+        "\x1bw",  # Alt+w, Alt+d
+        "\x1bd",
+    ],
+)
+def test_shift_arrows_function_keys_and_other_escape_sequences_do_nothing(sequence: str) -> None:
+    rig = Rig()
+    rig.run_for(0.3)
+    rig.press(sequence)
+    assert rig.speeds_received() == {STOPPED} and not rig.client.status().armed
+
+
+def test_an_escape_sequence_split_across_two_reads_does_nothing() -> None:
+    rig = Rig()
+    rig.run_for(0.3)
+    rig.keys += ["\x1b[1;2", "A"]  # Shift+Up, cut by the read buffer
+    rig.run_for(0.5)
+    assert rig.speeds_received() == {STOPPED}
+
+
+def test_a_lone_escape_does_not_swallow_the_next_key() -> None:
+    rig = Rig()
+    rig.run_for(0.3)
+    rig.keys += ["\x1b", "", "w"]  # Esc, a quiet read, then a drive key
+    rig.run_for(0.5)
+    assert rig.sim.track_speeds_m_per_s() == (S, S)
+
+
+@pytest.mark.parametrize("typed", ["\x1b ", "\x1b[ ", "\x1b[1;2A "])
+def test_space_stops_even_right_after_an_escape(typed: str) -> None:
+    rig = Rig()
+    rig.run_for(0.3)
+    rig.press("w", then_s=0.2)
+    rig.press(typed, then_s=0.2)
+    assert rig.sim.track_speeds_m_per_s() == STOPPED and rig.last_wheel_line() == STOP_LINE
 
 
 def test_summary_gives_count_and_rate() -> None:

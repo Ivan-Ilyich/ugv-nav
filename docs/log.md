@@ -99,3 +99,7 @@ Dated history, newest at the bottom. Current state: `README.md`; measurements:
   HTTP, recording every command and T:1001 to `recordings/teleop_<UTC>/link.csv`
   and counting link-loss stops. Tested against the simulator only; not yet run on
   the robot. Camera recording comes later.
+- **14 Nov, teleop:** the robot now stops when no drive key has arrived for 1.0 s
+  (`--key-timeout`), so a frozen SSH session cannot leave it driving: hold the key
+  or keep pressing it. Escape sequences other than the four arrows are ignored
+  whole; before, Shift+Up was read as "a" and F4 as "s". Simulator-tested only.

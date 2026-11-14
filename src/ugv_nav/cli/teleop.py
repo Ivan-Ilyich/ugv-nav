@@ -6,11 +6,15 @@ Run it on the Jetson, in an SSH terminal:
     PYTHONPATH=src .venv/bin/python -m ugv_nav.cli.teleop --http <board address>
 
 Keys: arrows or WASD drive (forward, back, turn left or right in place), space
-stops, q quits. A drive key keeps the robot going until another key; a stop of
-any kind (space, link loss) clears it. Motion goes only through ``UGV01Client``,
-so the speed cap (0.10 m/s), the 0.5 s command lease and the 1.5 s link timeout
-all apply. After a stop the robot moves again only on a new drive key, which
-re-arms the client.
+stops, q quits. Hold a drive key, or press it again within 1.0 s
+(``--key-timeout``): when no drive key has arrived for that long the robot
+stops, so a frozen SSH session cannot leave it driving. No other key drives:
+Shift+arrow, function keys and Alt+key are ignored whole.
+
+Motion goes only through ``UGV01Client``, so the speed cap (0.10 m/s), the 0.5 s
+command lease and the 1.5 s link timeout all apply. After a stop of any kind the
+robot moves again only on a new drive key, which re-arms the client; a key that
+is still held counts as one.
 
 Every line sent and every T:1001 read goes to ``recordings/teleop_<UTC>/link.csv``.
 At exit it prints how many link-loss stops there were, and how many per minute.
@@ -47,14 +51,24 @@ CLIENT_CONFIG: Final = ClientConfig(speed_cap_m_per_s=DEFAULT_SPEED_CAP_M_PER_S)
 DEFAULT_SPEED_M_PER_S: Final = 0.05
 """The speed tested on the floor so far; the stop distance at the 0.10 m/s cap is not measured yet."""
 
+DEFAULT_KEY_TIMEOUT_S: Final = 1.0
+"""Stop when no drive key has arrived for this long: 5 cm of travel at 0.05 m/s."""
+
+MAX_KEY_TIMEOUT_S: Final = 5.0
+"""Longest key timeout accepted, so a typing slip cannot switch the rule off."""
+
 TICK_S: Final = 0.01
 """Loop period: how long each wait for a key lasts. The client itself writes at most every 0.1 s."""
 
 FINAL_STOP_S: Final = 1.5
 """How long the exit path keeps ticking, so a STOP lost to a Wi-Fi hiccup is resent."""
 
+ESC: Final = "\x1b"
 ARROWS: Final = {"\x1b[A": "w", "\x1b[B": "s", "\x1b[D": "a", "\x1b[C": "d"}
 """Arrow keys as the terminal sends them, mapped to the WASD key with the same job."""
+
+SEQUENCE_PARAMETERS: Final = "0123456789;:<=>?["
+"""Characters between ``ESC [`` and the last character of a sequence (``[``: Linux console F1 to F5)."""
 
 HELP: Final = """\
 UGV01 keyboard teleop. THIS MOVES THE MOTORS. Before driving:
@@ -62,22 +76,50 @@ UGV01 keyboard teleop. THIS MOVES THE MOTORS. Before driving:
   - no browser tab open on the board's web page: it resends its last T:1 every 1.5 s;
   - hand on the power switch: the firmware has no latched emergency stop.
 Left/right turning is not yet confirmed on the robot.
-Keys: arrows or WASD drive, space stops, q quits (Ctrl+C also stops)."""
+Keys: arrows or WASD drive, space stops, q quits (Ctrl+C also stops).
+Hold a drive key or keep pressing it: the robot stops when none arrives in time."""
 
 
-def keys_in(text: str) -> list[str]:
-    """Split what the terminal sent into keys: arrows become w/a/s/d, letters are lower-cased."""
+def escape_end(text: str, start: int) -> int | None:
+    """Index just past the escape sequence that starts at ``start``; None if ``text`` ends inside it.
+
+    A sequence is ESC, then optionally ``[`` or ``O`` and parameters, then one
+    last character. A space is never taken as that character, so the stop key
+    always gets through.
+    """
+    index = start + 1
+    if index < len(text) and text[index] == ESC:  # Alt with a key that sends its own sequence
+        return escape_end(text, index)
+    if index < len(text) and text[index] in "[O":
+        index += 1
+        while index < len(text) and text[index] in SEQUENCE_PARAMETERS:
+            index += 1
+    if index >= len(text):
+        return None
+    return index if text[index] == " " else index + 1
+
+
+def keys_in(text: str) -> tuple[list[str], str]:
+    """Split what the terminal sent into keys, plus any escape sequence cut off at the end.
+
+    Arrows become w/a/s/d and letters are lower-cased. Every other escape
+    sequence (Shift+arrow, a function key, Alt+key) is dropped whole, so none of
+    its letters can act as a drive key.
+    """
     keys: list[str] = []
     index = 0
     while index < len(text):
-        arrow = text[index : index + 3]
-        if arrow in ARROWS:
-            keys.append(ARROWS[arrow])
-            index += 3
-        else:
+        if text[index] != ESC:
             keys.append(text[index].lower())
             index += 1
-    return keys
+            continue
+        end = escape_end(text, index)
+        if end is None:
+            return keys, text[index:]
+        if text[index:end] in ARROWS:
+            keys.append(ARROWS[text[index:end]])
+        index = end
+    return keys, ""
 
 
 def checked_speed(speed_m_per_s: float) -> float:
@@ -91,6 +133,21 @@ def speed_arg(text: str) -> float:
     """argparse type for ``--speed``."""
     try:
         return checked_speed(float(text))
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(str(error)) from None
+
+
+def checked_key_timeout(key_timeout_s: float) -> float:
+    """Return ``key_timeout_s`` if it is in (0, MAX_KEY_TIMEOUT_S]; raise ValueError otherwise."""
+    if not 0.0 < key_timeout_s <= MAX_KEY_TIMEOUT_S:
+        raise ValueError(f"key timeout must be in (0, {MAX_KEY_TIMEOUT_S}] s, got {key_timeout_s!r}")
+    return key_timeout_s
+
+
+def key_timeout_arg(text: str) -> float:
+    """argparse type for ``--key-timeout``."""
+    try:
+        return checked_key_timeout(float(text))
     except ValueError as error:
         raise argparse.ArgumentTypeError(str(error)) from None
 
@@ -110,6 +167,7 @@ class Teleop:
         *,
         read_keys: Callable[[float], str],
         speed_m_per_s: float = DEFAULT_SPEED_M_PER_S,
+        key_timeout_s: float = DEFAULT_KEY_TIMEOUT_S,
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
@@ -117,10 +175,16 @@ class Teleop:
         self._client = client
         self._read_keys = read_keys
         self._drive_keys = drive_keys(checked_speed(speed_m_per_s))
+        self._key_timeout_s = checked_key_timeout(key_timeout_s)
         self._sleep = sleep
         self._clock = clock
         self._target: tuple[float, float] | None = None
         """Track speeds the operator asked for, or None while stopped."""
+        self._last_drive_key_s = 0.0
+        self._unfinished = ""
+        """An escape sequence cut off at the end of the last read."""
+        self._refused = False
+        """The "not driving" line has been printed; a held key must not repeat it."""
         self.link_loss_stops = 0
         self.minutes = 0.0
         """Length of the session, set when ``run`` returns."""
@@ -139,13 +203,20 @@ class Teleop:
 
     def step(self) -> bool:
         """Handle the keys typed within one tick, then tick the client. False once q is pressed."""
-        for key in keys_in(self._read_keys(TICK_S)):
+        typed = self._read_keys(TICK_S)
+        # A cut-off escape sequence waits one read for its rest; after a quiet read it is forgotten.
+        keys, self._unfinished = keys_in(self._unfinished + typed) if typed else ([], "")
+        now_s = self._clock()
+        for key in keys:
             if key == "q":
                 return False
             if key == " ":
                 self._stop()
             elif key in self._drive_keys:
-                self._drive(self._drive_keys[key])
+                self._drive(self._drive_keys[key], now_s)
+        if self._target is not None and now_s - self._last_drive_key_s >= self._key_timeout_s:
+            self._stop()
+            print(f"No drive key for {self._key_timeout_s:g} s: stopped.")
         if self._target is not None:
             self._client.send_wheel_speeds(*self._target)  # renews the 0.5 s lease
         status = self._client.tick()
@@ -163,10 +234,14 @@ class Teleop:
         rate = self.link_loss_stops / self.minutes if self.minutes > 0 else 0.0
         return f"Link-loss stops: {self.link_loss_stops} in {self.minutes:.1f} min ({rate:.2f} per minute)"
 
-    def _drive(self, speeds: tuple[float, float]) -> None:
+    def _drive(self, speeds: tuple[float, float], now_s: float) -> None:
         if not self._client.arm():
-            print("Not driving: no fresh feedback from the board.")
+            if not self._refused:
+                print("Not driving: no fresh feedback from the board.")
+            self._refused = True
             return
+        self._refused = False
+        self._last_drive_key_s = now_s
         self._target = speeds
         self._client.send_wheel_speeds(*speeds)
 
@@ -202,6 +277,12 @@ def main() -> int:
         default=DEFAULT_SPEED_M_PER_S,
         help=f"track speed in m/s (default %(default)s, max {DEFAULT_SPEED_CAP_M_PER_S})",
     )
+    parser.add_argument(
+        "--key-timeout",
+        type=key_timeout_arg,
+        default=DEFAULT_KEY_TIMEOUT_S,
+        help=f"stop when no drive key has arrived for this many seconds (default %(default)s, max {MAX_KEY_TIMEOUT_S})",
+    )
     parser.add_argument("--out-dir", type=Path, default=RECORDINGS_DIR, help="where the session folder goes")
     args = parser.parse_args()
     if not sys.stdin.isatty():
@@ -224,7 +305,7 @@ def main() -> int:
     saved = termios.tcgetattr(stdin)
     with (session / LINK_CSV_NAME).open("x", newline="") as csv_file:
         client = UGV01Client(LinkRecorder(HttpTransport(args.http), csv_file, time.monotonic), CLIENT_CONFIG)
-        teleop = Teleop(client, read_keys=read_keys, speed_m_per_s=args.speed)
+        teleop = Teleop(client, read_keys=read_keys, speed_m_per_s=args.speed, key_timeout_s=args.key_timeout)
         try:
             tty.setcbreak(stdin)  # keys arrive at once and are not echoed; Ctrl+C still works
             teleop.run()

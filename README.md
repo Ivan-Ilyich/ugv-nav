@@ -1,5 +1,7 @@
 # UGV Nav
 
+Author: Christos Natsios
+
 Python code that drives a small tracked robot (a Waveshare UGV01) over Wi-Fi and
 makes sure it stops when something goes wrong. It is the first part of a
 self-driving robot project, described [further down](#the-goal). The tests need

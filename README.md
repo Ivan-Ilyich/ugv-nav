@@ -7,7 +7,7 @@ makes sure it stops when something goes wrong. It is the first part of a
 self-driving robot project, described [further down](#the-goal). The tests need
 no robot: `uv run pytest -q`.
 
-## What exists today (14 November 2026)
+## What exists today (24 November 2026)
 
 - **An adapter for the robot's controller board** (`src/ugv_nav/ugv01/`,
   [protocol notes](docs/ugv01-protocol.md)). It caps the speed, lets every command
@@ -39,8 +39,8 @@ no robot: `uv run pytest -q`.
   real Wi-Fi loss, camera recording, perception, navigation, and the Jetson on
   its battery bank. Everything changed since the 6 November drive (the 1.5 s link
   rule, the 0.2 s request timeout, teleop) is tested in simulation only.
-- **Next, by 19 November if time allows:** one teleop drive on the floor, with a
-  turn and a recorded log. Everything else comes after.
+- **Next:** one teleop drive on the floor, with a turn and a recorded log.
+  Everything else comes after.
 
 ## Run the tests
 

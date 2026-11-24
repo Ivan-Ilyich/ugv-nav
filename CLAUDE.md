@@ -1,8 +1,8 @@
 # UGV Nav — project notes for Claude
 
 Read this first. More detail: `README.md` (overview and status), `docs/hardware.md`
-(measurements), `docs/ugv01-protocol.md` (robot controller), `docs/plan.md` (after
-19 November), `docs/log.md` (history), `AGENTS.md` (coding rules).
+(measurements), `docs/ugv01-protocol.md` (robot controller), `docs/plan.md` (later
+stages), `docs/log.md` (history), `AGENTS.md` (coding rules).
 
 ## What we're building
 
@@ -24,9 +24,9 @@ robot drive on?). Test area: my room, then my balcony.
   should fit on one screen: what was done, what was found, what is next.
   Reviewers at Hull will read this repo; write for them.
 - Where `AGENTS.md` or `docs/plan.md` are more cautious, **this file wins**.
-- **Deadline:** the repo is evidence of Python programming for an MSc application
-  (University of Hull, submit by **19 November 2026**). A reviewer may ask the
-  owner to explain the code. Keep it readable, tested and honestly described.
+- **Purpose:** the repo is evidence of Python programming for an MSc application
+  (University of Hull). A reviewer may ask the owner to explain the code. Keep it
+  readable, tested and honestly described.
 - `~/dev/amp` (AMP, the project this one grew out of) is a **read-only
   reference**; its documents are history, not rules.
 - **Privacy:** machine access (IPs, hostnames, users, SSH key paths) is in
@@ -82,10 +82,10 @@ No heavyweight safety process; the care goes into **not damaging components**.
 - **Report failures and negative results plainly,** with numbers and examples.
   "ML didn't help" is an acceptable result.
 
-## Plan to 19 November (decided 14 November 2026)
+## Plan (decided 24 November 2026)
 
-By 19 November: one teleop drive on the floor, with a turn and a recorded log, if
-time allows. Everything else comes after submission.
+Next: one teleop drive on the floor, with a turn and a recorded log. Everything
+else comes after it.
 
 ## Architecture (decided 13 October 2026): plain Python, no ROS
 
@@ -116,12 +116,12 @@ See "What exists today" in `README.md`; dated history in `docs/log.md`.
 
 ## Next steps
 
-1. **Teleop on the robot, by 19 Nov if time allows** (`ugv_nav.cli.teleop`, run
+1. **Teleop on the robot** (`ugv_nav.cli.teleop`, run
    command in `README.md`): one drive on the floor at 0.05 m/s with a turn, which
    also confirms left/right. Keep the recorded `link.csv`, note the unwanted stops
    per minute it prints, and record the result in `docs/hardware.md` and the README.
 
-After submission:
+After that:
 
 2. **Stop distance**, at least 1 m clear ahead: repeat the drive check at 0.05 m/s and
    measure stop distance with a tape. Then the 0.10 m/s cap (change `DRIVE_SPEED_M_PER_S`).
@@ -137,7 +137,7 @@ After submission:
 6. Find out why the board's pitch reads about +10° on a level robot.
 7. Measure the Jetson case's bottom-hole depth, then tighten the case screws.
 
-## After 19 November
+## After the teleop drive
 
 Code clean-up left from the 14 November review, with no change in behaviour:
 

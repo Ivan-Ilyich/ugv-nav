@@ -126,3 +126,6 @@ Dated history, newest at the bottom. Current state: `README.md`; measurements:
   space: it is not counted and the next drive key goes again. Only link loss, an
   expired lease and faults count as unwanted stops and lock the drive keys until r.
   This replaces part of the 14 Nov re-arm rule. Simulator-tested only.
+- **24 Nov, plan:** 19 November has passed, so the notes no longer treat it as a
+  date ahead. Next is one teleop drive on the floor, with a turn and a recorded log;
+  the rest of the list follows as it stood.

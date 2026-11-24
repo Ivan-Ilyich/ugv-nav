@@ -122,3 +122,7 @@ Dated history, newest at the bottom. Current state: `README.md`; measurements:
   used to re-arm the client, so the robot drove on and no stop was counted. Teleop
   now checks the client before it handles the keys: the robot stops, the stop is
   counted, and the drive keys wait for r. Found by review; simulator-tested only.
+- **24 Nov, teleop key timeout:** no drive key for 1.0 s is now a normal stop, like
+  space: it is not counted and the next drive key goes again. Only link loss, an
+  expired lease and faults count as unwanted stops and lock the drive keys until r.
+  This replaces part of the 14 Nov re-arm rule. Simulator-tested only.

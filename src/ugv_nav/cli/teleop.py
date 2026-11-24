@@ -46,7 +46,7 @@ from ugv_nav.recording.writer import (
     LinkRecorder,
     new_session_dir,
 )
-from ugv_nav.ugv01.client import ClientConfig, UGV01Client
+from ugv_nav.ugv01.client import ClientConfig, ClientStatus, UGV01Client
 from ugv_nav.ugv01.protocol import DEFAULT_SPEED_CAP_M_PER_S
 from ugv_nav.ugv01.transport import HttpTransport
 
@@ -215,6 +215,11 @@ class Teleop:
         # A cut-off escape sequence waits one read for its rest; after a quiet read it is forgotten.
         keys, self._unfinished = keys_in(self._unfinished + typed) if typed else ([], "")
         now_s = self._clock()
+        if self._target is not None:
+            # Renews the 0.5 s lease, or finds that it ran out or the link was lost. This comes
+            # before the keys: a drive key re-arms the client, so a held key would hide the stop.
+            self._client.send_wheel_speeds(*self._target)
+            self._lock_if_stopped(self._client.status())
         for key in keys:
             if key == "q":
                 return False
@@ -227,13 +232,7 @@ class Teleop:
         if self._target is not None and now_s - self._last_drive_key_s >= self._key_timeout_s:
             self._stop()
             self._unwanted_stop("key_timeout", f"no drive key for {self._key_timeout_s:g} s")
-        if self._target is not None:
-            self._client.send_wheel_speeds(*self._target)  # renews the 0.5 s lease
-        status = self._client.tick()
-        if self._target is not None and not status.armed:
-            reason = status.stop_reason.value if status.stop_reason is not None else "unknown"
-            detail = f" ({status.stop_detail})" if status.stop_detail else ""
-            self._unwanted_stop(reason, reason.replace("_", " ") + detail)
+        self._lock_if_stopped(self._client.tick())
         return True
 
     def summary(self) -> str:
@@ -252,6 +251,14 @@ class Teleop:
         self._last_drive_key_s = now_s
         self._target = speeds
         self._client.send_wheel_speeds(*speeds)
+
+    def _lock_if_stopped(self, status: ClientStatus) -> None:
+        """If the client stopped the robot during a drive, count the stop and lock the drive keys."""
+        if self._target is None or status.armed:
+            return
+        reason = status.stop_reason.value if status.stop_reason is not None else "unknown"
+        detail = f" ({status.stop_detail})" if status.stop_detail else ""
+        self._unwanted_stop(reason, reason.replace("_", " ") + detail)
 
     def _unwanted_stop(self, reason: str, why: str) -> None:
         """Count a stop the operator did not ask for, and ignore the drive keys until ``r``."""

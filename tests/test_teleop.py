@@ -253,11 +253,10 @@ def test_no_drive_key_for_the_timeout_stops_the_robot() -> None:
     rig.run_for(0.2)
     assert rig.sim.track_speeds_m_per_s() == STOPPED and rig.last_wheel_line() == STOP_LINE
     assert not rig.client.status().armed
-    assert rig.teleop.unwanted_stops == {"key_timeout": 1}
-    rig.hold("w", 2.0)
-    assert rig.sim.track_speeds_m_per_s() == STOPPED  # drive keys do nothing until r
-    rig.press("r")
-    rig.press("w")
+    assert not rig.teleop.unwanted_stops  # a normal stop: not counted
+    rig.run_for(2.0)
+    assert rig.sim.track_speeds_m_per_s() == STOPPED  # and it stays stopped
+    rig.press("w")  # no r needed
     assert rig.sim.track_speeds_m_per_s() == (S, S)
 
 

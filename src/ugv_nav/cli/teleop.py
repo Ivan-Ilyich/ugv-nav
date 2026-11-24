@@ -12,11 +12,11 @@ stops, so a frozen SSH session cannot leave it driving. No other key drives:
 Shift+arrow, function keys and Alt+key are ignored whole.
 
 Motion goes only through ``UGV01Client``, so the speed cap (0.10 m/s), the 0.5 s
-command lease and the 1.5 s link timeout all apply. After space, the next drive
-key goes again. After a stop the operator did not ask for (no drive key in time,
-link loss, an expired lease, any fault) the drive keys do nothing until r is
-pressed, so a held or repeating key can never restart the robot. r needs a live
-link and moves nothing by itself.
+command lease and the 1.5 s link timeout all apply. Space and the key timeout
+are normal stops: the next drive key goes again. After a stop the operator did
+not ask for (link loss, an expired lease, any fault) the drive keys do nothing
+until r is pressed, so a held or repeating key cannot restart the robot. r needs
+a live link and moves nothing by itself.
 
 Every line sent and every T:1001 read goes to ``recordings/teleop_<UTC>/link.csv``.
 At exit it prints how many stops the operator did not ask for, by reason, and
@@ -80,8 +80,9 @@ UGV01 keyboard teleop. THIS MOVES THE MOTORS. Before driving:
   - hand on the power switch: the firmware has no latched emergency stop.
 Left/right turning is not yet confirmed on the robot.
 Keys: arrows or WASD drive, space stops, q quits (Ctrl+C also stops).
-Hold a drive key or keep pressing it: the robot stops when none arrives in time.
-After any stop you did not ask for (no key in time, link loss, a fault) the drive
+Hold a drive key or keep pressing it: the robot stops when none arrives in time,
+and the next drive key goes again.
+After a stop you did not ask for (link loss, an expired lease, a fault) the drive
 keys do nothing until you press r to re-arm."""
 
 
@@ -193,7 +194,7 @@ class Teleop:
         self._rearm_refused = False
         """The "not re-armed" line has been printed; a held r must not repeat it."""
         self.unwanted_stops: Counter[str] = Counter()
-        """Stops the operator did not ask for, by reason (``key_timeout``, ``link_lost``, ``lease_expired``)."""
+        """Stops the operator did not ask for, by reason (``link_lost``, ``lease_expired``, ``fault``)."""
         self.minutes = 0.0
         """Length of the session, set when ``run`` returns."""
 
@@ -230,8 +231,8 @@ class Teleop:
             elif key in self._drive_keys and not self._locked:
                 self._drive(self._drive_keys[key], now_s)
         if self._target is not None and now_s - self._last_drive_key_s >= self._key_timeout_s:
-            self._stop()
-            self._unwanted_stop("key_timeout", f"no drive key for {self._key_timeout_s:g} s")
+            self._stop()  # a normal stop, like space: not counted, and no r needed
+            print(f"Stopped: no drive key for {self._key_timeout_s:g} s.")
         self._lock_if_stopped(self._client.tick())
         return True
 

@@ -16,9 +16,10 @@ no robot: `uv run pytest -q`.
   serial route is written but not tried on the robot. A simulated board stands in
   for the robot in the tests.
 - **Driving from the keyboard (teleop)**, with every command and reply recorded
-  to a CSV. The robot stops when no drive key has arrived for 1.0 s. After any
-  stop the operator did not ask for, it stays stopped until the operator re-arms
-  it with a key. Written and tested in the simulator; not yet run on the robot.
+  to a CSV. The robot stops when no drive key has arrived for 1.0 s. After a
+  stop the operator did not ask for (link loss, an expired lease, a fault), it
+  stays stopped until the operator re-arms it with a key. Written and tested in
+  the simulator; not yet run on the robot.
 - **One drive on the real robot**, on the floor, straight ahead at 0.05 m/s
   (6 November, [results](docs/hardware.md#first-guarded-drive-6-november-2026)).
   The drive ran, and three ways of stopping were timed, one trial each:
@@ -55,7 +56,8 @@ Python 3.12 and [uv](https://docs.astral.sh/uv/), with the pinned `uv.lock`:
 - `src/ugv_nav/cli/teleop.py`: keyboard driving over Wi-Fi. Run it on the Jetson
   in an SSH terminal: `PYTHONPATH=src .venv/bin/python -m ugv_nav.cli.teleop
   --http <board address>`. Hold an arrow or WASD key to drive, space stops, q
-  quits. After a stop you did not ask for (no key in time, link loss, a fault)
+  quits. Letting go stops the robot after 1.0 s, and the next drive key goes
+  again. After a stop you did not ask for (link loss, an expired lease, a fault)
   the drive keys do nothing until you press r to re-arm. It writes
   `recordings/teleop_<UTC>/link.csv` and prints how many stops per minute the
   operator did not ask for.

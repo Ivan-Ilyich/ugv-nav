@@ -118,3 +118,7 @@ Dated history, newest at the bottom. Current state: `README.md`; measurements:
   key in time, link loss, an expired lease, a fault) the drive keys do nothing
   until r is pressed, so a held or repeating key can never restart the robot.
   Space still stops and the next drive key goes again. Simulator-tested only.
+- **24 Nov, teleop:** a drive key held through a stall longer than the 0.5 s lease
+  used to re-arm the client, so the robot drove on and no stop was counted. Teleop
+  now checks the client before it handles the keys: the robot stops, the stop is
+  counted, and the drive keys wait for r. Found by review; simulator-tested only.

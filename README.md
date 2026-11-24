@@ -45,7 +45,7 @@ no robot: `uv run pytest -q`.
 
 Python 3.12 and [uv](https://docs.astral.sh/uv/), with the pinned `uv.lock`:
 
-    uv run pytest -q     # 256 tests, all against the simulated board or fakes
+    uv run pytest -q     # 257 tests, all against the simulated board or fakes
     uv run mypy          # strict; covers src/, tests/ and the two robot tools
     uv run ruff check .
 

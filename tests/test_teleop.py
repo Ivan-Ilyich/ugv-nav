@@ -366,6 +366,19 @@ def test_a_lease_stop_counts_as_an_unwanted_stop() -> None:
     assert rig.sim.track_speeds_m_per_s() == STOPPED  # a held key does not restart it
 
 
+def test_a_key_held_through_a_stall_does_not_hide_the_expired_lease() -> None:
+    rig = Rig()
+    rig.run_for(0.3)
+    rig.hold("w", 0.3)
+    rig.clock.advance(0.6)  # the loop stalls for longer than the 0.5 s lease
+    rig.hold("w", 1.0)  # the key was held all along: the next read already has it
+    assert rig.sim.track_speeds_m_per_s() == STOPPED and rig.last_wheel_line() == STOP_LINE
+    assert rig.teleop.unwanted_stops == {"lease_expired": 1}
+    rig.press("r")
+    rig.press("w")
+    assert rig.sim.track_speeds_m_per_s() == (S, S)
+
+
 def test_space_and_q_are_not_unwanted_stops() -> None:
     rig = Rig()
     rig.run_for(0.3)

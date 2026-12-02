@@ -128,12 +128,13 @@ After that:
    Retry an aborted step with `--steps`. Run command: `docs/hardware.md`.
 3. **Client:** test a real Wi-Fi loss and reconnect (the 1.5 s link timeout and the
    0.2 s request timeout), and find out why 0.78 % of HTTP requests fail.
-4. **Camera:** mount the D435i on the robot, then record it into the teleop session
-   folder (`sensors/`). A recording counts when its replay matches frame counts and
+4. **Camera:** mount the D435i on the robot (done, 2 December). Next, record it into
+   the teleop session folder (`sensors/`). A recording counts when its replay matches frame counts and
    feedback events and shows dropped or stale data. Then depth → "obstacle ahead" →
    stop, on a recording first, then live.
-5. **Power:** inspect the PD-to-barrel cable (checks: `docs/hardware.md`, PB205 row),
-   then run the Jetson from the bank.
+5. **Power:** run the Jetson from the bank (done, 2 December). Next, measure the
+   bank's runtime with the Jetson and camera running, and check the voltage it
+   delivers (`sudo tegrastats` or the bank's own display).
 6. Find out why the board's pitch reads about +10° on a level robot.
 7. Measure the Jetson case's bottom-hole depth, then tighten the case screws.
 

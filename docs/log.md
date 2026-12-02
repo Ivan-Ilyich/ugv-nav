@@ -129,3 +129,7 @@ Dated history, newest at the bottom. Current state: `README.md`; measurements:
 - **24 Nov, plan:** 19 November has passed, so the notes no longer treat it as a
   date ahead. Next is one teleop drive on the floor, with a turn and a recorded log;
   the rest of the list follows as it stood.
+- **2 Dec, robot assembled:** the D435i is mounted on the robot with a clamp arm, and
+  the Jetson runs from the UGREEN PB205 power bank, so the robot has no cable to the
+  wall (confirmed by the owner). Bank voltage and runtime not measured; the camera
+  not yet recorded while driving. A photo of the robot is now in the README.

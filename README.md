@@ -2,12 +2,17 @@
 
 Author: Christos Natsios
 
+<img src="docs/images/robot.jpg" alt="The UGV01 robot with the Jetson, power bank and RealSense camera mounted" width="400">
+
+From bottom to top: the tracked base, the power bank in the printed tray, the Jetson
+in its case, and the D435i camera on a clamp arm.
+
 Python code that drives a small tracked robot (a Waveshare UGV01) over Wi-Fi and
 makes sure it stops when something goes wrong. It is the first part of a
 self-driving robot project, described [further down](#the-goal). The tests need
 no robot: `uv run pytest -q`.
 
-## What exists today (24 November 2026)
+## What exists today (2 December 2026)
 
 - **An adapter for the robot's controller board** (`src/ugv_nav/ugv01/`,
   [protocol notes](docs/ugv01-protocol.md)). It caps the speed, lets every command
@@ -34,10 +39,14 @@ no robot: `uv run pytest -q`.
 - **Camera checks.** The D435i streams colour, depth and motion (IMU) data on the
   Jetson. A 20-minute streaming test held 30 fps with no lost frames at ~50 °C and
   ~5 W ([results](docs/hardware.md#soak-test-2-october-2026)). The camera tools are
-  bench scripts without tests.
+  bench scripts without tests. The camera is now mounted on the robot with a clamp
+  arm, but not yet recorded while driving.
+- **Power on the robot.** The Jetson now runs from the UGREEN PB205 power bank, so
+  the robot has no cable to the wall. The bank's voltage and runtime are not
+  measured yet.
 - **Not yet:** teleop on the robot, a turn, a stop distance, the 0.10 m/s speed, a
-  real Wi-Fi loss, camera recording, perception, navigation, and the Jetson on
-  its battery bank. Everything changed since the 6 November drive (the 1.5 s link
+  real Wi-Fi loss, camera recording, perception, navigation, and the power bank's
+  runtime. Everything changed since the 6 November drive (the 1.5 s link
   rule, the 0.2 s request timeout, teleop) is tested in simulation only.
 - **Next:** one teleop drive on the floor, with a turn and a recorded log.
   Everything else comes after.
@@ -89,8 +98,8 @@ on?). No model, architecture or dataset is chosen yet; see the
 ## Hardware
 
 Waveshare UGV01 tracked robot (stock controller and drivetrain), NVIDIA Jetson Orin
-Nano Super 8 GB, RealSense D435i camera, UGREEN PB205 power bank (planned Jetson
-power) and a printed mount modelled in Python
+Nano Super 8 GB, RealSense D435i camera, UGREEN PB205 power bank (powers the
+Jetson) and a printed mount modelled in Python
 ([`hardware/jetson-bank-mount/`](hardware/jetson-bank-mount/)). Development and local
 ML on a MacBook Pro M4 (48 GB); the Jetson is flashed from a ThinkPad P50 (Ubuntu).
 

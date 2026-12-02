@@ -11,10 +11,10 @@ Status and measured results for each device, oldest first. Dated history:
 | Kingston NV3 1 TB (`SNV3S/1000G`) | Root filesystem and cold boot, 4 September | Endurance, performance, capture load |
 | Official Jetson PSU and stock fan | Lite-On `PA-1450-26`, 19 V / 2.37 A; fan ran (4 September); powered the 20-minute soak (2 October) | — |
 | Jetson network | Key-based SSH over Wi-Fi, no Ethernet or USB, survives a reboot (1 October) | Wi-Fi range on the moving robot |
-| D435i | USB 3; stationary indoor RGB/depth (V4L and RSUSB) and IMU (RSUSB only), 1 October; firmware 5.15.1.55 → 5.17.3.10, 2 October | IMU calibration, balcony depth, mount on the robot (so far only a mini tripod; the case's bundled CSI bracket is reported not to fit) |
+| D435i | USB 3; stationary indoor RGB/depth (V4L and RSUSB) and IMU (RSUSB only), 1 October; firmware 5.15.1.55 → 5.17.3.10, 2 October; mounted on the robot with a clamp arm, 2 December | IMU calibration, balcony depth, recording while driving |
 | UGV01 controller and drivetrain | Protocol from source, simulated adapter, 2 October ([notes](ugv01-protocol.md)); first contact 19 October; floor drive and stops 6 November | Firmware version, stop distance, the 0.10 m/s cap, turns, a real Wi-Fi loss, repeatability |
 | Three Molicel P28A cells | Flat-top, unprotected, as Waveshare asks (the board protects them); inspected 6 November, no dents or damage; powered the 6 November drive | Charging |
-| PB205 / X553 / PD-to-barrel cable | Bank from its label: UGREEN PB205, P/N 90597A, 513 g. Cable recorded as Adafruit 5451 (fixed 15 V, falls back to 9 V or lower; the 20 V version is 5452; confirm from the label) | Negotiated voltage under load (~25 W peak + ~2 W camera), idle shut-off, plug fit (Jetson jack 5.5×2.5 mm), polarity, runtime |
+| PB205 / X553 / PD-to-barrel cable | Bank from its label: UGREEN PB205, P/N 90597A, 513 g. Cable recorded as Adafruit 5451 (fixed 15 V, falls back to 9 V or lower; the 20 V version is 5452; confirm from the label). In use: the Jetson on the robot runs from the bank (confirmed by the owner, 2 December); voltage and runtime not measured | Negotiated voltage under load (~25 W peak + ~2 W camera), idle shut-off, runtime |
 | Jetson enclosure | Waveshare 25334 (JETSON-ORIN-CASE-A), both IPEX4-to-SMA antennas on the Wi-Fi card (socket 1 Main, 2 Aux); boots, SSH works (12 October) | Thermals in the case |
 | Printed mount | Assembled 19 October ([design and as built](../hardware/jetson-bank-mount/README.md)) | Case screws only hand-snug |
 

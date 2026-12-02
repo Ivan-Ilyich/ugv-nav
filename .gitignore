@@ -111,3 +111,7 @@ node_modules/
 
 # Claude Code local notes with IPs, hostnames, key paths
 CLAUDE.local.md
+
+# Local only: the original robot photo (with phone metadata) and personal files.
+/ugv-nav.jpg
+/Claude outputs/

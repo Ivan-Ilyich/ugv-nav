@@ -9,7 +9,8 @@ Dated history, newest at the bottom. Current state: `README.md`; measurements:
 - **4 Sep:** Jetson flashed from the P50; boots from NVMe; CUDA smoke test passed;
   USB device-mode SSH worked. Only one suitable USB cable, so Ethernet SSH was
   proposed to keep it free for the camera.
-- **29 Sep:** repo started (README, AGENTS.md, docs); all equipment available.
+- **29 Sep:** notes started (README, AGENTS.md, docs); all equipment available.
+  First git commit on 2 Oct.
 - **30 Sep:** decided to put the Jetson on **Wi-Fi**, not an Ethernet tether to the
   P50, so the USB cable is free for the camera and the robot can run untethered.
   SSH from the P50 over USB timed out (no NVIDIA device in the P50's `lsusb`).
@@ -70,9 +71,8 @@ Dated history, newest at the bottom. Current state: `README.md`; measurements:
 - **4–12 Oct:** Jetson case assembled; boots and answers SSH. Bank confirmed as
   UGREEN PB205. Printed mount designed; PETG print ordered 12 Oct. IMU calibration
   deferred (9 Oct).
-- **13 Oct:** Hull confirmed that a public GitHub repo with a README is acceptable
-  evidence of Python programming for the MSc application. Decided: classical
-  obstacle avoidance in the room by 19 Nov; plain Python, no ROS.
+- **13 Oct:** decided: classical obstacle avoidance in the room by 19 Nov; plain
+  Python, no ROS.
 - **19 Oct:** mount assembled ([mount](../hardware/jetson-bank-mount/README.md)). It
   covers the Jetson's 40-pin header, so the Jetson–UGV01 link is **Wi-Fi/HTTP**.
   First contact passed from the Mac on the board's access point; then the board

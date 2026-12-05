@@ -1,6 +1,7 @@
 # UGV01 controller protocol (host adapter reference)
 
-Written **2 October 2026** from firmware source and vendor docs; adapter in
+Written **2 October 2026** from firmware source and vendor docs; updated
+**14 November 2026** with measurements from the robot. Adapter in
 `src/ugv_nav/ugv01/`. All of it is from source unless marked measured.
 
 ## Firmware identity

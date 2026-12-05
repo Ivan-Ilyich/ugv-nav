@@ -1,6 +1,6 @@
 # Implementation sequence
 
-Written **29 September 2026**; updated **7 November 2026**. Step 1 (access and
+Written **29 September 2026**; updated **24 November 2026**. Step 1 (access and
 sensors) was done on 1–2 October. Steps 2–4 (safe control, record and replay,
 classical autonomy) are in `CLAUDE.md`, which wins here: one teleop drive first,
 then full go-to-goal after it. This file covers what comes next.

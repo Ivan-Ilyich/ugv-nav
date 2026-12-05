@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""FIRST GUARDED DRIVE of the UGV01 over Wi-Fi: three timed stops. THIS MOVES THE MOTORS.
+"""Drive check of the UGV01 over Wi-Fi: three timed stops. THIS MOVES THE MOTORS.
 
 After a typed confirmation, each step drives both tracks forward at 0.05 m/s for
 1.0 s through ``UGV01Client`` (cap 0.10 m/s, 0.5 s lease), then ends the motion a
@@ -474,7 +474,7 @@ STEPS: Final = (
 )
 
 PREFLIGHT: Final = """\
-UGV01 first guarded drive. THIS MOVES THE MOTORS. Before the first step:
+UGV01 drive check. THIS MOVES THE MOTORS. Before the first step:
   - robot on the floor (never a desk) with at least 1 m clear ahead;
   - no browser tab open on the board's web page: it resends its last T:1 every 1.5 s;
   - hand on the power switch: the firmware has no latched emergency stop.

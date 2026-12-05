@@ -69,8 +69,9 @@ Python 3.12 and [uv](https://docs.astral.sh/uv/), with the pinned `uv.lock`:
 - `src/ugv_nav/ugv01/`: the adapter and the simulated board.
 - `src/ugv_nav/cli/teleop.py`: keyboard driving over Wi-Fi. Run it on the Jetson
   in an SSH terminal: `PYTHONPATH=src .venv/bin/python -m ugv_nav.cli.teleop
-  --http <board address>`. Hold an arrow or WASD key to drive, space stops, q
-  quits. Letting go stops the robot after 1.0 s, and the next drive key goes
+  --http <board address>`. First close any browser tab on the board's page. Hold
+  an arrow or WASD key to drive, space stops. Quit with q or Ctrl+C, never
+  Ctrl+Z. Letting go stops the robot after 1.0 s, and the next drive key goes
   again. After a stop you did not ask for (link loss, an expired lease, a fault)
   the drive keys do nothing until you press r to re-arm. It writes
   `recordings/teleop_<UTC>/link.csv` and prints how many stops per minute the

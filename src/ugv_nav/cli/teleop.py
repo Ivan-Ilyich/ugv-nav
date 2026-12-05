@@ -76,10 +76,11 @@ SEQUENCE_PARAMETERS: Final = "0123456789;:<=>?["
 HELP: Final = """\
 UGV01 keyboard teleop. THIS MOVES THE MOTORS. Before driving:
   - robot on the floor (never a desk), with room around it;
-  - no browser tab open on the board's web page: it resends its last T:1 every 1.5 s;
+  - close any browser tab on the board's web page: it resends its last T:1 every 1.5 s;
   - hand on the power switch: the firmware has no latched emergency stop.
 Left/right turning is not yet confirmed on the robot.
 Keys: arrows or WASD drive, space stops, q quits (Ctrl+C also stops).
+Quit with q or Ctrl+C, never Ctrl+Z: it freezes this program without a stop.
 Hold a drive key or keep pressing it: the robot stops when none arrives in time,
 and the next drive key goes again.
 After a stop you did not ask for (link loss, an expired lease, a fault) the drive

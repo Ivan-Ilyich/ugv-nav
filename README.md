@@ -37,6 +37,9 @@ no robot: `uv run pytest -q`.
   | The command's lease ran out, so the client sent a stop | 0.26 s |
   | The host went silent, so only the board's own 3 s timeout (its heartbeat) could act | 3.26 s after the last command |
 
+  Measured on 6 November, one trial each; the link rules changed on 10 and
+  14 November and these have not been re-measured.
+
   0.78 % of the Wi-Fi requests failed; one aborted a step safely.
 - **Camera checks.** The D435i streams colour, depth and motion (IMU) data on the
   Jetson. A 20-minute streaming test held 30 fps with no lost frames at ~50 °C and

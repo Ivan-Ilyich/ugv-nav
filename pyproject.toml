@@ -15,6 +15,15 @@ dev = [
     "ruff>=0.9",
     "types-pyserial>=3.5",
 ]
+# For the bench scripts in tools/ (camera) and hardware/ (mount pictures); the tests
+# do not need them. On the Jetson pyrealsense2 is built from source, because the PyPI
+# wheel there has no IMU support (docs/hardware.md).
+tools = [
+    "matplotlib",
+    "numpy",
+    "pillow",
+    "pyrealsense2; sys_platform == 'linux'",  # PyPI has no macOS package
+]
 
 [build-system]
 requires = ["uv_build>=0.9.22,<0.10.0"]

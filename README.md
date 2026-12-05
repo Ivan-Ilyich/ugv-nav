@@ -1,5 +1,7 @@
 # UGV Nav
 
+[![CI](https://github.com/Ivan-Ilyich/ugv-nav/actions/workflows/ci.yml/badge.svg)](https://github.com/Ivan-Ilyich/ugv-nav/actions/workflows/ci.yml)
+
 Author: Christos Natsios
 
 <img src="docs/images/robot.jpg" alt="The UGV01 robot with the Jetson, power bank and RealSense camera mounted" width="400">
@@ -76,7 +78,8 @@ Python 3.12 and [uv](https://docs.astral.sh/uv/), with the pinned `uv.lock`:
   confirmation.
 - `tools/realsense_check.py`, `tools/jetson_soak.py`: camera check and streaming
   test. Bench scripts for the Jetson: no tests and no type check. The same goes
-  for the mount scripts in `hardware/`.
+  for the mount scripts in `hardware/`. Their extra packages (numpy, pyrealsense2,
+  matplotlib, pillow) are the `tools` group: `uv sync --group tools`.
 
 Plain Python, no ROS; the planned modules are in [CLAUDE.md](CLAUDE.md). Raw data,
 weights and credentials stay out of git.

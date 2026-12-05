@@ -22,11 +22,9 @@ robot drive on?). Test area: my room, then my balcony.
   concepts, no edge cases nobody asked about, unless there is an obvious and
   good reason, and then say the reason in one line. A report to the owner
   should fit on one screen: what was done, what was found, what is next.
-  Reviewers at Hull will read this repo; write for them.
+  Write for a reader who is new to the project.
 - Where `AGENTS.md` or `docs/plan.md` are more cautious, **this file wins**.
-- **Purpose:** the repo is evidence of Python programming for an MSc application
-  (University of Hull). A reviewer may ask the owner to explain the code. Keep it
-  readable, tested and honestly described.
+- **Purpose:** a personal project, public.
 - `~/dev/amp` (AMP, the project this one grew out of) is a **read-only
   reference**; its documents are history, not rules.
 - **Privacy:** machine access (IPs, hostnames, users, SSH key paths) is in
@@ -116,6 +114,8 @@ See "What exists today" in `README.md`; dated history in `docs/log.md`.
 
 ## Next steps
 
+0. **Limits first:** write the pass/fail limits for the teleop drive in
+   `docs/hardware.md` before running it.
 1. **Teleop on the robot** (`ugv_nav.cli.teleop`, run
    command in `README.md`): one drive on the floor at 0.05 m/s with a turn, which
    also confirms left/right. Keep the recorded `link.csv`, note the unwanted stops
@@ -128,13 +128,12 @@ After that:
    Retry an aborted step with `--steps`. Run command: `docs/hardware.md`.
 3. **Client:** test a real Wi-Fi loss and reconnect (the 1.5 s link timeout and the
    0.2 s request timeout), and find out why 0.78 % of HTTP requests fail.
-4. **Camera:** mount the D435i on the robot (done, 2 December). Next, record it into
-   the teleop session folder (`sensors/`). A recording counts when its replay matches frame counts and
-   feedback events and shows dropped or stale data. Then depth → "obstacle ahead" →
+4. **Camera:** record the D435i into the teleop session folder (`sensors/`). A
+   recording counts when its replay matches frame counts and feedback events and
+   shows dropped or stale data. Then depth → "obstacle ahead" →
    stop, on a recording first, then live.
-5. **Power:** run the Jetson from the bank (done, 2 December). Next, measure the
-   bank's runtime with the Jetson and camera running, and check the voltage it
-   delivers (`sudo tegrastats` or the bank's own display).
+5. **Power:** measure the bank's runtime with the Jetson and camera running, and
+   check the voltage it delivers (`sudo tegrastats` or the bank's own display).
 6. Find out why the board's pitch reads about +10° on a level robot.
 7. Measure the Jetson case's bottom-hole depth, then tighten the case screws.
 

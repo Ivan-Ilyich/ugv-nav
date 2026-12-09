@@ -136,7 +136,8 @@ After that:
 
 ## After the teleop drive
 
-Code clean-up left from the 14 November review, with no change in behaviour:
+Code clean-up left from the 14 November review, with no change in behaviour (unused
+code, names, limit reasons and missing tests done 9 December):
 
 - `tools/ugv01_drive_check.py`: use `LinkRecorder` and the stop code in `src/` in
   place of its own copies; add `--speed`.
@@ -145,17 +146,7 @@ Code clean-up left from the 14 November review, with no change in behaviour:
   the `try`.
 - Mount scripts: read the sizes from `mount.py`, make `checks()` assert, and drop or
   document `render.py`.
-- Unused code: `MotionGuard.config`, `ClientStatus.lines_read`, the simulator's
-  `T:143` switch.
-- Names: "wheel" in the code against "track" in the notes; `_heartbeat_latched`;
-  `SimulatedUGV01._advance`; `UGV01Client._now`, which also writes STOP.
-- A one-line reason for each bare limit (`ClientConfig`, `MIN_LEASE_S`, `MAX_LEASE_S`,
-  the HTTP timeout range, `parents[3]` in `writer.py`).
-- Shorten the docstrings that carry history (`client.py`, `transport.py`, the drive
-  check). Decide whether to keep `SerialTransport`.
-- Tests still missing: STOP resent while feedback shows motion; a drive key with no
-  link; the CSV's `send_failed` and `invalid_feedback` rows; that `run()` sets
-  `minutes`.
+- Shorten the drive check's long docstring. Decide whether to keep `SerialTransport`.
 
 Then full go-to-goal in the room: from a start mark to a goal mark (~3–4 m), stopping or
 steering around one or two boxes. Pose from the board's track speeds (from its

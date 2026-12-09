@@ -3,6 +3,7 @@ name = "ugv-nav"
 version = "0.1.0"
 description = "Guarded driving and geometry-only navigation for a Waveshare UGV01 tracked robot."
 readme = "README.md"
+license = "MIT"
 requires-python = ">=3.12"
 dependencies = [
     "pyserial>=3.5,<4",

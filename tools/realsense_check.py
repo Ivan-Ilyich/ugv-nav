@@ -100,7 +100,9 @@ def summarize(log: StreamLog, nominal_fps: float) -> dict[str, Any]:
     )
     out["non_increasing_timestamps"] = int(np.sum(intervals <= 0))
     out["interval_ms"] = _percentiles(intervals)
-    out["longest_interval_at_s"] = round(float(ts[int(np.argmax(intervals)) + 1] - ts[0]) / 1000.0, 3)
+    out["longest_interval_at_s"] = round(
+        float(ts[int(np.argmax(intervals)) + 1] - ts[0]) / 1000.0, 3
+    )
     if log.receive_minus_timestamp_ms:
         out["receive_minus_timestamp_ms"] = _percentiles(np.asarray(log.receive_minus_timestamp_ms))
     if log.invalid_depth_fraction:
@@ -154,8 +156,14 @@ def _open_device_nodes() -> dict[str, int]:
 def _intrinsics(profile: rs.video_stream_profile) -> dict[str, Any]:
     i = profile.get_intrinsics()
     return {
-        "width": i.width, "height": i.height, "fx": i.fx, "fy": i.fy,
-        "ppx": i.ppx, "ppy": i.ppy, "model": _enum_name(i.model), "coeffs": list(i.coeffs),
+        "width": i.width,
+        "height": i.height,
+        "fx": i.fx,
+        "fy": i.fy,
+        "ppx": i.ppx,
+        "ppy": i.ppy,
+        "model": _enum_name(i.model),
+        "coeffs": list(i.coeffs),
     }
 
 
@@ -282,16 +290,20 @@ def capture(
         pipeline.stop()
 
     device = profile.get_device()
-    nominal = {
-        s.stream_name(): float(s.fps()) for s in profile.get_streams()
-    }
+    nominal = {s.stream_name(): float(s.fps()) for s in profile.get_streams()}
     run = {
         "device": _device_info(device),
         "depth_scale_m": device.first_depth_sensor().get_depth_scale(),
         "profiles": [
             {"stream": s.stream_name(), "format": _enum_name(s.format()), "fps": s.fps()}
-            | ({"width": s.as_video_stream_profile().width(),
-                "height": s.as_video_stream_profile().height()} if s.is_video_stream_profile() else {})
+            | (
+                {
+                    "width": s.as_video_stream_profile().width(),
+                    "height": s.as_video_stream_profile().height(),
+                }
+                if s.is_video_stream_profile()
+                else {}
+            )
             for s in profile.get_streams()
         ],
         "imu_exposed": with_imu,
@@ -397,10 +409,14 @@ def main() -> None:
         else:
             result["recorded_frames"] = recorded  # distinct frames read back per sensor
             result["replay_complete"] = complete
-            result["recorded_not_delivered"] = {
-                name: recorded.get(name, 0) - delivered.get(name, 0)
-                for name in sorted(set(recorded) | set(delivered))
-            } if complete else None
+            result["recorded_not_delivered"] = (
+                {
+                    name: recorded.get(name, 0) - delivered.get(name, 0)
+                    for name in sorted(set(recorded) | set(delivered))
+                }
+                if complete
+                else None
+            )
         summary["recording"] = result
     print(json.dumps(summary, indent=2))
 

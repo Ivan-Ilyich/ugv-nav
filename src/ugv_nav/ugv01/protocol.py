@@ -287,7 +287,9 @@ def _track_speed(obj: dict[str, object], key: str) -> tuple[float | None, str | 
     return number, None
 
 
-def _parse_base(obj: dict[str, object], received_monotonic_s: float, source: SourceMode) -> BaseFeedback:
+def _parse_base(
+    obj: dict[str, object], received_monotonic_s: float, source: SourceMode
+) -> BaseFeedback:
     left, left_problem = _track_speed(obj, "L")
     right, right_problem = _track_speed(obj, "R")
     problem = left_problem or right_problem
@@ -306,7 +308,9 @@ def _parse_base(obj: dict[str, object], received_monotonic_s: float, source: Sou
     )
 
 
-def _parse_imu(obj: dict[str, object], received_monotonic_s: float, source: SourceMode) -> ImuFeedback:
+def _parse_imu(
+    obj: dict[str, object], received_monotonic_s: float, source: SourceMode
+) -> ImuFeedback:
     accel = _vector(obj, ("ax", "ay", "az"))
     gyro = _vector(obj, ("gx", "gy", "gz"))
     problem = None

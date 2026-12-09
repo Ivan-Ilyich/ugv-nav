@@ -201,7 +201,9 @@ def test_simulated_heartbeat_is_refreshed_only_by_motion_commands() -> None:
     assert sim.track_speeds_m_per_s() == STOPPED
     sim.write_line(b'{"T":1,"L":0.1,"R":0.1}\n')
     clock.advance(2.0)
-    sim.write_line(b'{"T":1,"L":3.0,"R":3.0}\n')  # ignored as out of range, yet refreshes the heartbeat
+    sim.write_line(
+        b'{"T":1,"L":3.0,"R":3.0}\n'
+    )  # ignored as out of range, yet refreshes the heartbeat
     clock.advance(2.0)
     assert sim.track_speeds_m_per_s() == (0.1, 0.1)
     assert sim.motion_log[-1].applied is False
@@ -230,7 +232,9 @@ def test_silent_link_loss_stops_and_reconnect_sends_stop_never_stale_motion() ->
 
 
 @pytest.mark.parametrize(("link_timeout_s", "stops"), [(1.5, False), (0.5, True)])
-def test_a_feedback_gap_stops_only_when_longer_than_the_link_timeout(link_timeout_s: float, stops: bool) -> None:
+def test_a_feedback_gap_stops_only_when_longer_than_the_link_timeout(
+    link_timeout_s: float, stops: bool
+) -> None:
     rig = Rig(ClientConfig(link_timeout_s=link_timeout_s))
     rig.start_moving(0.08, 0.08)
     rig.sim.set_link_up(False)
@@ -248,7 +252,9 @@ def test_transport_errors_show_as_a_feedback_gap_and_never_raise() -> None:
     rig.start_moving(0.08, 0.08)
     rig.sim.set_disconnected(True)  # unplugged adapter: every I/O call raises
     status = rig.run(1.0, planner=(0.08, 0.08))
-    assert status.link_up and status.armed and status.io_error is not None  # no feedback gap over 1.5 s yet
+    assert (
+        status.link_up and status.armed and status.io_error is not None
+    )  # no feedback gap over 1.5 s yet
     status = rig.run(1.0, planner=(0.08, 0.08))
     assert not status.link_up and not status.armed and status.stop_reason is StopReason.LINK_LOST
     rig.sim.set_disconnected(False)
@@ -302,7 +308,9 @@ def test_timed_out_requests_must_fit_inside_the_lease(timeout_s: float, stops: b
 def test_malformed_board_output_is_tolerated() -> None:
     rig = Rig()
     rig.run(0.3)
-    rig.sim.inject_output(b"\xff\x00garbage\r\n" + b'{"T":1001,"L":0.1\r\n' + b"[missionPlay finished.]\r\n")
+    rig.sim.inject_output(
+        b"\xff\x00garbage\r\n" + b'{"T":1001,"L":0.1\r\n' + b"[missionPlay finished.]\r\n"
+    )
     rig.sim.inject_output(b'{"T":1001,"L":"x","R":0}\r\n')
     rig.sim.inject_output(b'{"ip":"192.0.2.7","rssi":-40}')  # no newline: glued to the next reply
     status = rig.run(0.3)

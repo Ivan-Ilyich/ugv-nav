@@ -81,7 +81,9 @@ class ProbeLog:
     def record(self, line: bytes, now_s: float) -> None:
         """Print one received line (redacted) and update the counts."""
         self.lines += 1
-        self.non_ascii_bytes += sum(1 for byte in line if byte > 0x7E or (byte < 0x20 and byte != 0x09))
+        self.non_ascii_bytes += sum(
+            1 for byte in line if byte > 0x7E or (byte < 0x20 and byte != 0x09)
+        )
         text = line.decode("utf-8", errors="backslashreplace")
         print(f"{now_s - self.start_s:8.3f} << {redact_for_log(text)}", flush=True)
         if line + b"\n" in self.sent:
@@ -145,7 +147,9 @@ def send(transport: Transport, command: Command, log: ProbeLog) -> None:
     print(f"{time.monotonic() - log.start_s:8.3f} >> {line.decode('ascii').strip()}", flush=True)
 
 
-def listen(transport: Transport, duration_s: float, log: ProbeLog, *, until_boot_marker: bool = False) -> None:
+def listen(
+    transport: Transport, duration_s: float, log: ProbeLog, *, until_boot_marker: bool = False
+) -> None:
     """Print incoming lines for ``duration_s`` (optionally stop early at a boot-mission marker)."""
     deadline_s = time.monotonic() + duration_s
     while (remaining_s := deadline_s - time.monotonic()) > 0:
@@ -216,17 +220,35 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     link = parser.add_mutually_exclusive_group(required=True)
     link.add_argument("--port", help="serial device of the board's UART0")
-    link.add_argument("--http", metavar="HOST", help="board address on Wi-Fi (firmware HTTP endpoint)")
-    parser.add_argument("--listen-s", type=bounded(float, 0.0, 60.0), default=25.0, help="passive listen first (serial only)")
-    parser.add_argument("--samples", type=bounded(int, 1, 100), default=10, help="number of T:130 requests")
-    parser.add_argument("--interval-s", type=bounded(float, 0.05, 2.0), default=0.2, help="request spacing")
+    link.add_argument(
+        "--http", metavar="HOST", help="board address on Wi-Fi (firmware HTTP endpoint)"
+    )
+    parser.add_argument(
+        "--listen-s",
+        type=bounded(float, 0.0, 60.0),
+        default=25.0,
+        help="passive listen first (serial only)",
+    )
+    parser.add_argument(
+        "--samples", type=bounded(int, 1, 100), default=10, help="number of T:130 requests"
+    )
+    parser.add_argument(
+        "--interval-s", type=bounded(float, 0.05, 2.0), default=0.2, help="request spacing"
+    )
     args = parser.parse_args()
 
     log = ProbeLog(start_s=time.monotonic())
     link_summary: dict[str, object]
     if args.http is not None:
         with HttpTransport(args.http) as http:
-            run_probe(http, listen_s=0.0, samples=args.samples, interval_s=args.interval_s, log=log, expect_boot_text=False)
+            run_probe(
+                http,
+                listen_s=0.0,
+                samples=args.samples,
+                interval_s=args.interval_s,
+                log=log,
+                expect_boot_text=False,
+            )
         link_summary = {
             "link": "http",
             "requests": http.requests,
@@ -237,7 +259,13 @@ def main() -> int:
         }
     else:
         with SerialTransport.open(args.port) as serial_link:
-            run_probe(serial_link, listen_s=args.listen_s, samples=args.samples, interval_s=args.interval_s, log=log)
+            run_probe(
+                serial_link,
+                listen_s=args.listen_s,
+                samples=args.samples,
+                interval_s=args.interval_s,
+                log=log,
+            )
         link_summary = {
             "link": "serial",
             "raw_bytes": serial_link.bytes_received,

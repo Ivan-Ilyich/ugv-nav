@@ -39,7 +39,9 @@ STOP_LINE = encode_command(STOP)
 POLL_LINE = encode_command(FeedbackRequest.BASE)
 STOPPED = (0.0, 0.0)
 ALL_CONFIRMED = ("go a", "go b", "go c")
-INTERRUPT_AFTER_WAITS = 30  # 0.3 s into a phase: motion is on the wire, and every phase lasts longer
+INTERRUPT_AFTER_WAITS = (
+    30  # 0.3 s into a phase: motion is on the wire, and every phase lasts longer
+)
 
 
 def load_tool() -> ModuleType:
@@ -78,15 +80,24 @@ class Rig:
         self.reply_filter: Callable[[bytes], bytes] | None = None
         self.requests: list[tuple[float, bytes]] = []
         self.csv = io.StringIO()
-        self.recorder = drive.RecordingTransport(HttpTransport("192.0.2.7", get=self.get), self.csv, self.clock)
+        self.recorder = drive.RecordingTransport(
+            HttpTransport("192.0.2.7", get=self.get), self.csv, self.clock
+        )
         self.client = UGV01Client(self.recorder, drive.CLIENT_CONFIG, clock=self.clock)
         self.check = drive.DriveCheck(
-            self.client, self.recorder, read_typed=self.read_typed, sleep=self.sleep, clock=self.clock
+            self.client,
+            self.recorder,
+            read_typed=self.read_typed,
+            sleep=self.sleep,
+            clock=self.clock,
         )
 
     def get(self, url: str, timeout_s: float) -> bytes:
         """Answer one GET like the firmware's /js handler."""
-        line = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)["json"][0].encode("ascii") + b"\n"
+        line = (
+            urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)["json"][0].encode("ascii")
+            + b"\n"
+        )
         if self.before_request is not None:
             self.before_request(line)
         self.requests.append((self.clock(), line))
@@ -129,7 +140,9 @@ class Rig:
         return [line for _, line in self.requests[index:] if line != POLL_LINE]
 
     def motion_times(self) -> list[float]:
-        return [e.time_s for e in self.sim.motion_log if (e.left_m_per_s, e.right_m_per_s) != STOPPED]
+        return [
+            e.time_s for e in self.sim.motion_log if (e.left_m_per_s, e.right_m_per_s) != STOPPED
+        ]
 
     def result(self, step: str) -> object:
         return next(result for result in self.check.results if result.step == step)
@@ -147,7 +160,9 @@ def test_full_run_passes_and_every_step_measures_a_stop() -> None:
     assert rig.run()
     assert [result.step for result in rig.check.results] == ["a", "b", "c"]
     assert all(result.problem is None for result in rig.check.results)
-    assert all(result.peak_left_m_per_s == drive.DRIVE_SPEED_M_PER_S for result in rig.check.results)
+    assert all(
+        result.peak_left_m_per_s == drive.DRIVE_SPEED_M_PER_S for result in rig.check.results
+    )
     assert rig.sim.track_speeds_m_per_s() == STOPPED
     assert rig.wheel_lines_since(0)[-1] == STOP_LINE
 
@@ -169,7 +184,9 @@ def test_step_b_writes_no_stop_until_the_lease_ends_and_the_guard_says_so() -> N
     assert result.problem is None  # the guard reported LEASE_EXPIRED
     assert rig.sim.heartbeat_stops == 0
     motion = rig.motion_times()
-    second_drive_s = next(later for earlier, later in itertools.pairwise(motion) if later - earlier > 1.0)
+    second_drive_s = next(
+        later for earlier, later in itertools.pairwise(motion) if later - earlier > 1.0
+    )
     stop_s = rig.recorder.first_stop_write_since(second_drive_s)
     assert stop_s > motion[-1]  # nothing was stopped early: every T:1 of the drive came first
     assert stop_s - second_drive_s == pytest.approx(drive.DRIVE_S + drive.DEFAULT_LEASE_S, abs=0.03)
@@ -179,7 +196,9 @@ def test_step_c_sends_only_polls_until_the_firmware_heartbeat_has_stopped_the_tr
     rig = Rig()
     rig.run()
     last_t1_s = rig.motion_times()[-1]
-    window = [line for t_s, line in rig.requests if last_t1_s < t_s < last_t1_s + drive.HEARTBEAT_WATCH_S]
+    window = [
+        line for t_s, line in rig.requests if last_t1_s < t_s < last_t1_s + drive.HEARTBEAT_WATCH_S
+    ]
     assert window and set(window) == {POLL_LINE}
     assert rig.sim.heartbeat_stops == 1
     result = rig.check.results[2]
@@ -193,7 +212,9 @@ def test_step_c_host_stops_and_reports_failure_if_the_heartbeat_never_fires() ->
     assert result.time_to_still_s is None and "did not read still" in result.problem
     assert rig.sim.heartbeat_stops == 0
     assert rig.sim.track_speeds_m_per_s() == STOPPED  # only the host's STOP can have done this
-    stop_s = next(t_s for t_s, line in rig.requests if line == STOP_LINE and t_s > rig.motion_times()[-1])
+    stop_s = next(
+        t_s for t_s, line in rig.requests if line == STOP_LINE and t_s > rig.motion_times()[-1]
+    )
     assert stop_s - rig.motion_times()[-1] == pytest.approx(drive.HEARTBEAT_WATCH_S, abs=0.05)
 
 
@@ -235,13 +256,17 @@ def test_an_outage_past_the_end_of_the_drive_fails_the_step_and_the_stop_is_retr
     def fail_after_motion_starts(line: bytes) -> None:
         nonlocal outage_end_s
         if outage_end_s is None and rig.recorder.phase == "drive" and rig.motion_times():
-            outage_end_s = rig.clock() + 2.0  # longer than the 1.0 s drive and the 1.5 s link timeout
+            outage_end_s = (
+                rig.clock() + 2.0
+            )  # longer than the 1.0 s drive and the 1.5 s link timeout
         if outage_end_s is not None and rig.clock() < outage_end_s:
             raise TimeoutError("timed out")
 
     rig.before_request = fail_after_motion_starts
     assert not rig.run()
-    assert [result.step for result in rig.check.results] == ["a"] and rig.check.results[0].problem is not None
+    assert [result.step for result in rig.check.results] == ["a"] and rig.check.results[
+        0
+    ].problem is not None
     assert rig.sim.track_speeds_m_per_s() == STOPPED
     assert rig.sim.heartbeat_stops == 0  # the host's stop arrived when the link came back
     assert rig.wheel_lines_since(0)[-1] == STOP_LINE
@@ -270,7 +295,9 @@ def test_end_of_input_counts_as_no() -> None:
     assert rig.motion_times() == []
 
 
-def test_read_typed_returns_a_typed_line_and_times_out_without_one(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_read_typed_returns_a_typed_line_and_times_out_without_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     read_end, write_end = os.pipe()
     with os.fdopen(read_end) as stdin, os.fdopen(write_end, "w") as typed:
         monkeypatch.setattr(sys, "stdin", stdin)
@@ -334,7 +361,9 @@ def test_ctrl_c_sends_stop_wherever_it_lands(where: tuple[str, str], moving: boo
     assert rig.interrupted_at is not None
     assert (rig.speeds_at_interrupt != STOPPED) is moving  # otherwise this case proves nothing
     after = rig.wheel_lines_since(rig.interrupted_at)
-    assert after and set(after) == {STOP_LINE}  # the very next wheel line is STOP, and no motion follows
+    assert after and set(after) == {
+        STOP_LINE
+    }  # the very next wheel line is STOP, and no motion follows
     assert rig.sim.track_speeds_m_per_s() == STOPPED
 
 
@@ -369,7 +398,9 @@ def test_a_second_ctrl_c_cannot_cut_the_stop_short() -> None:
     rig.run()
     assert rig.interrupts == []
     assert rig.sim.track_speeds_m_per_s() == STOPPED
-    assert rig.wheel_lines_since(rig.interrupted_at or 0)[0] == STOP_LINE  # restarted with a fresh STOP
+    assert (
+        rig.wheel_lines_since(rig.interrupted_at or 0)[0] == STOP_LINE
+    )  # restarted with a fresh STOP
 
 
 def test_ctrl_c_exactly_on_the_stop_write_still_gets_a_stop_through() -> None:
@@ -479,9 +510,24 @@ def test_csv_logs_commands_and_measurements_in_time_order() -> None:
     assert tuple(logged[0]) == drive.CSV_FIELDS
     times = [float(row["t_monotonic_s"]) for row in logged]
     assert times == sorted(times)
-    assert {row["phase"] for row in logged} >= {"idle", "drive", "observe", "lease_running", "silent", "final_stop"}
-    moving = [row for row in logged if row["event"] == "feedback" and row["phase"] == "drive" and row["step"] == "a"]
-    assert moving and moving[-1]["commanded_left_m_per_s"] == "0.05" and moving[-1]["measured_left_m_per_s"] == "0.05"
+    assert {row["phase"] for row in logged} >= {
+        "idle",
+        "drive",
+        "observe",
+        "lease_running",
+        "silent",
+        "final_stop",
+    }
+    moving = [
+        row
+        for row in logged
+        if row["event"] == "feedback" and row["phase"] == "drive" and row["step"] == "a"
+    ]
+    assert (
+        moving
+        and moving[-1]["commanded_left_m_per_s"] == "0.05"
+        and moving[-1]["measured_left_m_per_s"] == "0.05"
+    )
 
 
 def test_csv_shows_the_board_still_holding_the_last_command_during_the_silence() -> None:
@@ -507,7 +553,10 @@ def test_csv_records_failed_writes() -> None:
 def test_default_recording_path_is_gitignored() -> None:
     path = drive.new_csv_path(drive.RECORDINGS_DIR, datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC))
     assert path == REPO / "recordings" / "ugv01_drive_check_20260102T030405Z.csv"
-    assert subprocess.run(["git", "check-ignore", "-q", str(path)], cwd=REPO, check=False).returncode == 0
+    assert (
+        subprocess.run(["git", "check-ignore", "-q", str(path)], cwd=REPO, check=False).returncode
+        == 0
+    )
 
 
 def test_refuses_to_start_without_a_terminal() -> None:
@@ -529,12 +578,24 @@ def test_refuses_to_start_without_a_terminal() -> None:
 
 
 def test_stop_time_runs_to_the_start_of_the_final_still_run() -> None:
-    samples = [sample(10.1, 0.05), sample(10.2, 0.03), sample(10.3, 0.0), sample(10.4, 0.0), sample(10.5, 0.0)]
+    samples = [
+        sample(10.1, 0.05),
+        sample(10.2, 0.03),
+        sample(10.3, 0.0),
+        sample(10.4, 0.0),
+        sample(10.5, 0.0),
+    ]
     assert drive.time_to_still_s(samples, 10.0) == pytest.approx(0.3)
 
 
 def test_a_lone_zero_while_creeping_is_not_a_stop() -> None:
-    samples = [sample(10.1, 0.03), sample(10.2, 0.0), sample(10.3, 0.03), sample(10.4, 0.0), sample(10.5, 0.0)]
+    samples = [
+        sample(10.1, 0.03),
+        sample(10.2, 0.0),
+        sample(10.3, 0.03),
+        sample(10.4, 0.0),
+        sample(10.5, 0.0),
+    ]
     assert drive.time_to_still_s(samples, 10.0) is None
     samples += [sample(10.6, 0.0)]
     assert drive.time_to_still_s(samples, 10.0) == pytest.approx(0.4)

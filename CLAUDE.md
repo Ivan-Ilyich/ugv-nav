@@ -2,15 +2,16 @@
 
 Read this first. More detail: `README.md` (overview and status), `docs/hardware.md`
 (measurements), `docs/ugv01-protocol.md` (robot controller), `docs/plan.md` (later
-stages), `docs/log.md` (history), `AGENTS.md` (coding rules).
+stages and future work), `docs/log.md` (history), `AGENTS.md` (coding rules).
 
 ## What we're building
 
 A small ground robot (Waveshare UGV01, Jetson Orin Nano, RealSense D435i) that
 drives itself to a goal in a defined area, avoiding obstacles and no-go regions.
-On a **classical (geometry-only) baseline** we add **one ML component** and measure
-whether it helps. Candidate task: **visual traversability** (which ground can this
-robot drive on?). Test area: my room, then my balcony.
+This repo is the **classical (geometry-only) robot, with no ML** (decided 9 Dec
+2026): ML is kept for a later MSc project that would compare one learned part
+(for example visual traversability) against it. Test area: my room, then my
+balcony.
 
 ## How we work (decided 30 September 2026)
 
@@ -172,4 +173,4 @@ obstacles at known distances are detected within a stated error, pose error over
 3 m straight run is measured with a tape, and ≥10 trials give a table of success,
 interventions, time and final position error, failures included.
 
-Then the balcony, better pose if needed and the ML comparison: `docs/plan.md`.
+Then the balcony and better pose if needed: `docs/plan.md`. No ML in this repo.

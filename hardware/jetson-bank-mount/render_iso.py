@@ -1,4 +1,5 @@
 """Clean z-buffered isometric render (matplotlib's 3D painter sorts badly)."""
+
 import math
 import os
 import sys
@@ -44,8 +45,14 @@ def render(objs, azim_deg, elev_deg, size=(1000, 760), scale=2.6, title=""):
                 sy = H * 0.62 - scale * np.dot(v, up)
                 pts.append((sx, sy, np.dot(v, fwd)))
             (x0, y0, d0), (x1, y1, d1), (x2, y2, d2) = pts
-            minx, maxx = int(max(0, math.floor(min(x0, x1, x2)))), int(min(W - 1, math.ceil(max(x0, x1, x2))))
-            miny, maxy = int(max(0, math.floor(min(y0, y1, y2)))), int(min(H - 1, math.ceil(max(y0, y1, y2))))
+            minx, maxx = (
+                int(max(0, math.floor(min(x0, x1, x2)))),
+                int(min(W - 1, math.ceil(max(x0, x1, x2)))),
+            )
+            miny, maxy = (
+                int(max(0, math.floor(min(y0, y1, y2)))),
+                int(min(H - 1, math.ceil(max(y0, y1, y2)))),
+            )
             if minx > maxx or miny > maxy:
                 continue
             xs, ys = np.meshgrid(np.arange(minx, maxx + 1) + 0.5, np.arange(miny, maxy + 1) + 0.5)
@@ -57,10 +64,10 @@ def render(objs, azim_deg, elev_deg, size=(1000, 760), scale=2.6, title=""):
             l0 = 1 - l1 - l2
             inside = (l0 >= -1e-6) & (l1 >= -1e-6) & (l2 >= -1e-6)
             depth = l0 * d0 + l1 * d1 + l2 * d2
-            sub = zbuf[miny:maxy + 1, minx:maxx + 1]
+            sub = zbuf[miny : maxy + 1, minx : maxx + 1]
             upd = inside & (depth > sub)
             sub[upd] = depth[upd]
-            img[miny:maxy + 1, minx:maxx + 1][upd] = col
+            img[miny : maxy + 1, minx : maxx + 1][upd] = col
     im = Image.fromarray(img)
     d = ImageDraw.Draw(im)
     try:
@@ -79,15 +86,58 @@ cy = mount.CASE_Y
 case = box(-61, 61, cy - 47.5, cy + 47.5, zl, zl + 45)
 display = box(-41.6, -40.5, -67, -52, zb + 9, zb + 19)
 button = box(-41.6, -40.5, -44, -33, zb + 9, zb + 19)
-BLUE, ORANGE, GREY, DARK, CYAN, RED = (70, 140, 210), (235, 125, 50), (205, 205, 205), (60, 60, 60), (40, 200, 230), (220, 40, 40)
+BLUE, ORANGE, GREY, DARK, CYAN, RED = (
+    (70, 140, 210),
+    (235, 125, 50),
+    (205, 205, 205),
+    (60, 60, 60),
+    (40, 200, 230),
+    (220, 40, 40),
+)
 
 out = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(__file__)
-a = render(rails + [(tray, BLUE, 0), (bank, GREY, 20), (display, CYAN, 20), (button, RED, 20), (lid, ORANGE, 45), (case, DARK, 80)],
-           azim_deg=-125, elev_deg=30, title="Exploded, from the rear-left: rails > tray > power bank > lid > Jetson case")
-b = render(rails + [(tray, BLUE, 0), (bank, GREY, 0), (display, CYAN, 0), (button, RED, 0), (lid, ORANGE, 0), (case, DARK, 0)],
-           azim_deg=-125, elev_deg=25, title="Assembled, rear-left: bank display (cyan) and button (red) visible through the wall window")
-c = render([(tray, BLUE, 0)], azim_deg=-55, elev_deg=40, scale=3.0, title="Tray alone, from the front-right")
-d_ = render([(lid, ORANGE, 0)], azim_deg=-55, elev_deg=-35, scale=3.6, title="Lid alone, seen from BELOW: head pockets around the two case slots")
+a = render(
+    rails
+    + [
+        (tray, BLUE, 0),
+        (bank, GREY, 20),
+        (display, CYAN, 20),
+        (button, RED, 20),
+        (lid, ORANGE, 45),
+        (case, DARK, 80),
+    ],
+    azim_deg=-125,
+    elev_deg=30,
+    title="Exploded, from the rear-left: rails > tray > power bank > lid > Jetson case",
+)
+b = render(
+    rails
+    + [
+        (tray, BLUE, 0),
+        (bank, GREY, 0),
+        (display, CYAN, 0),
+        (button, RED, 0),
+        (lid, ORANGE, 0),
+        (case, DARK, 0),
+    ],
+    azim_deg=-125,
+    elev_deg=25,
+    title="Assembled, rear-left: bank display (cyan) and button (red) visible through the wall window",
+)
+c = render(
+    [(tray, BLUE, 0)],
+    azim_deg=-55,
+    elev_deg=40,
+    scale=3.0,
+    title="Tray alone, from the front-right",
+)
+d_ = render(
+    [(lid, ORANGE, 0)],
+    azim_deg=-55,
+    elev_deg=-35,
+    scale=3.6,
+    title="Lid alone, seen from BELOW: head pockets around the two case slots",
+)
 sheet = Image.new("RGB", (2000, 1520), "white")
 sheet.paste(a, (0, 0))
 sheet.paste(b, (1000, 0))

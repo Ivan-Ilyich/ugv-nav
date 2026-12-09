@@ -79,7 +79,9 @@ class LinkRecorder:
         line = self._inner.read_line(timeout_s)
         if line is not None:
             received_s = self._clock()
-            for message in parse_feedback_line(line, received_monotonic_s=received_s, source=self.source_mode):
+            for message in parse_feedback_line(
+                line, received_monotonic_s=received_s, source=self.source_mode
+            ):
                 if isinstance(message, BaseFeedback):
                     event = "feedback" if message.valid else "invalid_feedback"
                     self._row(received_s, event, line, message.left_m_per_s, message.right_m_per_s)
@@ -90,7 +92,12 @@ class LinkRecorder:
         self._inner.close()
 
     def _row(
-        self, t_s: float, event: str, line: bytes, left: float | None = None, right: float | None = None
+        self,
+        t_s: float,
+        event: str,
+        line: bytes,
+        left: float | None = None,
+        right: float | None = None,
     ) -> None:
         raw = line.decode("ascii", "replace").strip()
         self._writer.writerow([f"{t_s:.6f}", event, left, right, raw])

@@ -74,7 +74,9 @@ from ugv_nav.ugv01.protocol import (
 )
 from ugv_nav.ugv01.transport import HttpTransport, Transport
 
-CLIENT_CONFIG: Final = ClientConfig(speed_cap_m_per_s=DEFAULT_SPEED_CAP_M_PER_S, lease_s=DEFAULT_LEASE_S)
+CLIENT_CONFIG: Final = ClientConfig(
+    speed_cap_m_per_s=DEFAULT_SPEED_CAP_M_PER_S, lease_s=DEFAULT_LEASE_S
+)
 DRIVE_SPEED_M_PER_S: Final = 0.05
 DRIVE_S: Final = 1.0
 
@@ -130,7 +132,10 @@ class Sample:
     @property
     def still(self) -> bool:
         """True when both tracks read below the stopped threshold."""
-        return abs(self.left_m_per_s) < STILL_BELOW_M_PER_S and abs(self.right_m_per_s) < STILL_BELOW_M_PER_S
+        return (
+            abs(self.left_m_per_s) < STILL_BELOW_M_PER_S
+            and abs(self.right_m_per_s) < STILL_BELOW_M_PER_S
+        )
 
 
 def time_to_still_s(samples: Sequence[Sample], stop_event_s: float) -> float | None:
@@ -196,7 +201,9 @@ class RecordingTransport:
         line = self._inner.read_line(timeout_s)
         if line is not None:
             received_s = self._clock()
-            for message in parse_feedback_line(line, received_monotonic_s=received_s, source=self.source_mode):
+            for message in parse_feedback_line(
+                line, received_monotonic_s=received_s, source=self.source_mode
+            ):
                 if isinstance(message, BaseFeedback):
                     self._record_feedback(message)
         return line
@@ -216,15 +223,27 @@ class RecordingTransport:
 
     def first_stop_write_since(self, t_s: float) -> float | None:
         """Time of the first STOP written at or after ``t_s``, or None."""
-        return next((sent_s for sent_s, command in self.wheel_writes if sent_s >= t_s and command.is_stop), None)
+        return next(
+            (sent_s for sent_s, command in self.wheel_writes if sent_s >= t_s and command.is_stop),
+            None,
+        )
 
     def first_motion_write_since(self, t_s: float) -> float | None:
         """Time of the first non-zero T:1 written at or after ``t_s``, or None."""
-        return next((sent_s for sent_s, command in self.wheel_writes if sent_s >= t_s and not command.is_stop), None)
+        return next(
+            (
+                sent_s
+                for sent_s, command in self.wheel_writes
+                if sent_s >= t_s and not command.is_stop
+            ),
+            None,
+        )
 
     def last_motion_write_s(self) -> float | None:
         """Time of the last non-zero T:1 written, or None."""
-        return max((sent_s for sent_s, command in self.wheel_writes if not command.is_stop), default=None)
+        return max(
+            (sent_s for sent_s, command in self.wheel_writes if not command.is_stop), default=None
+        )
 
     def _record_feedback(self, message: BaseFeedback) -> None:
         t_s = message.received_monotonic_s
@@ -235,7 +254,11 @@ class RecordingTransport:
         self._log(t_s, "feedback", message.left_m_per_s, message.right_m_per_s)
 
     def _log(
-        self, t_s: float, event: str, left_m_per_s: float | None = None, right_m_per_s: float | None = None
+        self,
+        t_s: float,
+        event: str,
+        left_m_per_s: float | None = None,
+        right_m_per_s: float | None = None,
     ) -> None:
         self._writer.writerow(
             [
@@ -326,9 +349,25 @@ class DriveCheck:
         self._recorder.phase = "observe"
         self._tick_for(OBSERVE_S)
         stop_event_s = self._recorder.first_stop_write_since(last_accepted_s)
-        problem = None if cause is StopReason.LEASE_EXPIRED else f"the guard reports {cause}, not lease expiry"
-        note = "" if stop_event_s is None else f"{stop_event_s - last_accepted_s:.2f} s after the last accepted command"
-        return self._result("b", "client's STOP at lease expiry", stop_event_s, start_s, self._clock(), problem, note)
+        problem = (
+            None
+            if cause is StopReason.LEASE_EXPIRED
+            else f"the guard reports {cause}, not lease expiry"
+        )
+        note = (
+            ""
+            if stop_event_s is None
+            else f"{stop_event_s - last_accepted_s:.2f} s after the last accepted command"
+        )
+        return self._result(
+            "b",
+            "client's STOP at lease expiry",
+            stop_event_s,
+            start_s,
+            self._clock(),
+            problem,
+            note,
+        )
 
     def heartbeat_stop(self) -> StepResult:
         """Step c: go silent. Only T:130 is written until the window ends, then the host sends STOP."""
@@ -385,11 +424,15 @@ class DriveCheck:
                 return last_accepted_s
             result = self._client.send_wheel_speeds(DRIVE_SPEED_M_PER_S, DRIVE_SPEED_M_PER_S)
             if result is not SubmitResult.ACCEPTED:
-                raise DriveAborted(f"drive command {result.value}: {self._client.status().stop_detail}")
+                raise DriveAborted(
+                    f"drive command {result.value}: {self._client.status().stop_detail}"
+                )
             last_accepted_s = now_s
             status = self._client.tick()
             if not status.armed:
-                raise DriveAborted(f"disarmed during the drive: {status.stop_reason}, {status.io_error}")
+                raise DriveAborted(
+                    f"disarmed during the drive: {status.stop_reason}, {status.io_error}"
+                )
             self._sleep(TICK_S)
 
     def _tick_for(self, duration_s: float) -> ClientStatus:
@@ -417,7 +460,9 @@ class DriveCheck:
         samples = [sample for sample in self._recorder.samples if start_s <= sample.t_s < end_s]
         still_s = None
         if stop_event_s is not None:
-            still_s = time_to_still_s([sample for sample in samples if sample.t_s >= stop_event_s], stop_event_s)
+            still_s = time_to_still_s(
+                [sample for sample in samples if sample.t_s >= stop_event_s], stop_event_s
+            )
         if problem is None:
             if stop_event_s is None:
                 problem = "no STOP reached the board"
@@ -429,8 +474,12 @@ class DriveCheck:
             step=step,
             stop_event=stop_event,
             time_to_still_s=still_s,
-            peak_left_m_per_s=max((sample.left_m_per_s for sample in samples), key=abs, default=0.0),
-            peak_right_m_per_s=max((sample.right_m_per_s for sample in samples), key=abs, default=0.0),
+            peak_left_m_per_s=max(
+                (sample.left_m_per_s for sample in samples), key=abs, default=0.0
+            ),
+            peak_right_m_per_s=max(
+                (sample.right_m_per_s for sample in samples), key=abs, default=0.0
+            ),
             problem=problem,
             note=note,
         )
@@ -532,7 +581,11 @@ def run_drive_check(check: DriveCheck, steps: Sequence[Step] = STEPS) -> bool:
             "should act within about 3 s of the last T:1; if the tracks keep moving, use the power switch.",
             file=sys.stderr,
         )
-    return stopped and len(check.results) == len(steps) and all(r.problem is None for r in check.results)
+    return (
+        stopped
+        and len(check.results) == len(steps)
+        and all(r.problem is None for r in check.results)
+    )
 
 
 def selected_steps(text: str) -> tuple[Step, ...]:
@@ -561,11 +614,15 @@ def _raise_interrupt(signum: int, frame: FrameType | None) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--http", metavar="HOST", required=True, help="board address on Wi-Fi")
-    parser.add_argument("--steps", type=selected_steps, default=STEPS, help="steps to run, such as c (default abc)")
+    parser.add_argument(
+        "--steps", type=selected_steps, default=STEPS, help="steps to run, such as c (default abc)"
+    )
     parser.add_argument("--out-dir", type=Path, default=RECORDINGS_DIR, help="where the CSV goes")
     args = parser.parse_args()
     if not sys.stdin.isatty():
-        parser.error("needs a terminal, or Ctrl+C will not reach it: log in with 'ssh jetson' or use 'ssh -t'")
+        parser.error(
+            "needs a terminal, or Ctrl+C will not reach it: log in with 'ssh jetson' or use 'ssh -t'"
+        )
 
     signal.signal(signal.SIGTERM, _raise_interrupt)
     signal.signal(signal.SIGHUP, _raise_interrupt)
@@ -576,7 +633,9 @@ def main() -> int:
         recorder = RecordingTransport(HttpTransport(args.http), csv_file, time.monotonic)
         client = UGV01Client(recorder, CLIENT_CONFIG)
         try:
-            passed = run_drive_check(DriveCheck(client, recorder, read_typed=read_typed), args.steps)
+            passed = run_drive_check(
+                DriveCheck(client, recorder, read_typed=read_typed), args.steps
+            )
         finally:
             client.close()
     print(f"CSV: {path}")

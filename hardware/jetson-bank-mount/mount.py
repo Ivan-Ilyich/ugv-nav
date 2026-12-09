@@ -9,6 +9,7 @@ Two printed parts:
 Axes: X across the robot, Y along it (+Y = front), Z up, Z = 0 at rail top.
 All sizes in mm. Edit the PARAMETERS block and re-run.
 """
+
 import json
 import os
 import sys
@@ -17,29 +18,29 @@ sys.path.insert(0, os.path.dirname(__file__))
 from boxcad import Part, check_manifold, write_stl
 
 # ---------------- PARAMETERS ----------------------------------------------
-RAIL_CENTRE = 85.0      # rails at X = +/-85 (170 mm centre distance)
-RAIL_SLOT_Y = 55.0      # rail screws at Y = +/-55 (rails are 144 long)
-RAIL_SCREW = 4.0        # M4 drop-in T-nuts
+RAIL_CENTRE = 85.0  # rails at X = +/-85 (170 mm centre distance)
+RAIL_SLOT_Y = 55.0  # rail screws at Y = +/-55 (rails are 144 long)
+RAIL_SCREW = 4.0  # M4 drop-in T-nuts
 BANK_L, BANK_W, BANK_T = 160.0, 81.0, 27.0
-BANK_CLR_X = 1.0        # side clearance each side
-BANK_CLR_Y = 1.0        # end clearance each end
-BANK_CLR_Z = 1.0        # gap under the lid
+BANK_CLR_X = 1.0  # side clearance each side
+BANK_CLR_Y = 1.0  # end clearance each end
+BANK_CLR_Z = 1.0  # gap under the lid
 WALL = 3.0
 BASE_T = 4.0
-BASE_HX = 96.0          # half-width of the base plate (covers the rails)
+BASE_HX = 96.0  # half-width of the base plate (covers the rails)
 LID_T = 5.0
 LID_HX = 76.0
 BOSS = 9.0
 BOSS_X = 68.0
-BOSS_Y_REAR, BOSS_Y_FRONT = -42.0, 42.0   # lid bosses
-CASE_Y = 0.0            # case centred on the bank
+BOSS_Y_REAR, BOSS_Y_FRONT = -42.0, 42.0  # lid bosses
+CASE_Y = 0.0  # case centred on the bank
 LID_Y0, LID_Y1 = -50.0, 50.0
 # The bank's display and button are on its LONG SIDE face: display ~13-28 mm and
 # button ~36-47 mm from the port end, at mid-height. Both side walls get a window there.
 SIDE_WINDOW_Y1 = -22.0  # window runs from the rear end of the wall to here (58 mm)
-SIDE_WINDOW_Z0 = 8.0    # keep a 4 mm stub at the bottom of the wall
+SIDE_WINDOW_Z0 = 8.0  # keep a 4 mm stub at the bottom of the wall
 BANK_BUTTON_FAR_EDGE = -80.0 + 48.0
-BOSS_HOLE = 2.6         # self-tapping M3 (use 4.0 for M3 heat-set inserts)
+BOSS_HOLE = 2.6  # self-tapping M3 (use 4.0 for M3 heat-set inserts)
 BOSS_HOLE_DEPTH = 14.0
 CASE_HOLE_PITCH = 65.0  # measured ~65 mm; slots give +/-2.5 mm
 CASE_SCREW = 3.0
@@ -48,14 +49,14 @@ CASE_POCKET_W, CASE_POCKET_L, CASE_POCKET_D = 7.0, 13.0, 2.5
 CASE_W, CASE_D = 122.0, 95.0  # for the clearance check only
 # --------------------------------------------------------------------------
 
-cav_hx = BANK_W / 2 + BANK_CLR_X            # 41.5
-wall_ox = cav_hx + WALL                     # 44.5
-bank_hy = BANK_L / 2                        # 80
-front_wall_y0 = bank_hy + BANK_CLR_Y        # 81
-base_hy = front_wall_y0 + WALL              # 84
-z_bank0 = BASE_T                            # 4
-z_lid0 = z_bank0 + BANK_T + BANK_CLR_Z      # 32
-z_lid1 = z_lid0 + LID_T                     # 37
+cav_hx = BANK_W / 2 + BANK_CLR_X  # 41.5
+wall_ox = cav_hx + WALL  # 44.5
+bank_hy = BANK_L / 2  # 80
+front_wall_y0 = bank_hy + BANK_CLR_Y  # 81
+base_hy = front_wall_y0 + WALL  # 84
+z_bank0 = BASE_T  # 4
+z_lid0 = z_bank0 + BANK_T + BANK_CLR_Z  # 32
+z_lid1 = z_lid0 + LID_T  # 37
 
 
 def build_tray() -> Part:

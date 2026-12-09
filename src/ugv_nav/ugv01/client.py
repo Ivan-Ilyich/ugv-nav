@@ -80,7 +80,9 @@ class ClientConfig:
         if not 0.02 <= self.send_period_s <= 1.0:
             raise ValueError("send_period_s must be in [0.02, 1.0]")
         if not MIN_LINK_TIMEOUT_S <= self.link_timeout_s <= MAX_LINK_TIMEOUT_S:
-            raise ValueError(f"link_timeout_s must be in [{MIN_LINK_TIMEOUT_S}, {MAX_LINK_TIMEOUT_S}] s")
+            raise ValueError(
+                f"link_timeout_s must be in [{MIN_LINK_TIMEOUT_S}, {MAX_LINK_TIMEOUT_S}] s"
+            )
         if self.link_timeout_s < 2 * self.send_period_s:
             raise ValueError("link_timeout_s must be at least 2 * send_period_s")
         if not 0.0 <= self.stop_resend_s <= 5.0:
@@ -122,7 +124,9 @@ class UGV01Client:
         self._config = config if config is not None else ClientConfig()
         self._clock = clock
         self._guard = MotionGuard(
-            GuardConfig(lease_s=self._config.lease_s, speed_cap_m_per_s=self._config.speed_cap_m_per_s)
+            GuardConfig(
+                lease_s=self._config.lease_s, speed_cap_m_per_s=self._config.speed_cap_m_per_s
+            )
         )
         self._last_now_s: float | None = None  # latest valid clock reading
         self._last_feedback: BaseFeedback | None = None

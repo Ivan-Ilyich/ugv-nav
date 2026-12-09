@@ -1,5 +1,7 @@
 # UGV Nav
 
+[![CI](https://github.com/Ivan-Ilyich/ugv-nav/actions/workflows/ci.yml/badge.svg)](https://github.com/Ivan-Ilyich/ugv-nav/actions/workflows/ci.yml)
+
 Author: Christos Natsios
 
 <img src="docs/images/robot.jpg" alt="The UGV01 robot with the Jetson, power bank and RealSense camera mounted" width="400">
@@ -58,6 +60,9 @@ Python 3.12 and [uv](https://docs.astral.sh/uv/), with the pinned `uv.lock`:
     uv run pytest -q     # 257 tests, all against the simulated board or fakes
     uv run mypy          # strict; covers src/, tests/ and the two robot tools
     uv run ruff check .
+    uv run ruff format --check .
+
+GitHub runs the same four checks on every push.
 
 ## Where things are
 
@@ -108,4 +113,4 @@ MacBook Pro M4 (48 GB); the Jetson is flashed from a ThinkPad P50 (Ubuntu).
 
 [Log](docs/log.md), [hardware results](docs/hardware.md), [plan](docs/plan.md),
 [code reuse](docs/reuse.md), [conventions](AGENTS.md), [decisions](CLAUDE.md).
-A personal project, developed with an AI coding assistant.
+A personal project, developed with an AI coding assistant. MIT licence ([LICENSE](LICENSE)).

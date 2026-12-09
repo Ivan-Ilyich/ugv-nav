@@ -422,3 +422,10 @@ def test_csv_records_every_sent_line_and_every_feedback_with_monotonic_times() -
     assert any(float(row["left_m_per_s"]) == S for row in sent if row["left_m_per_s"])
     times = [float(row["t_monotonic_s"]) for row in rows]
     assert times == sorted(times)
+
+
+def test_run_sets_the_session_length_in_minutes() -> None:
+    rig = Rig()
+    rig.keys = [""] * 6000 + ["q"]  # 6000 quiet reads of 0.01 s each: one minute
+    rig.teleop.run()
+    assert rig.teleop.minutes == pytest.approx(1.0, abs=0.01)

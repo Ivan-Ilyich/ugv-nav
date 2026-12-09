@@ -363,3 +363,43 @@ def test_close_writes_stop_then_closes() -> None:
 def test_simulation_path_does_not_load_the_serial_driver() -> None:
     code = "import sys, ugv_nav.ugv01.client, ugv_nav.ugv01.sim; sys.exit('serial' in sys.modules)"
     assert subprocess.run([sys.executable, "-c", code], check=False).returncode == 0
+
+
+class IgnoresStop:
+    """The simulated board, except that STOP never arrives, so feedback keeps showing motion."""
+
+    source_mode = "simulation"
+
+    def __init__(self, sim: SimulatedUGV01, clock: ManualClock) -> None:
+        self.sim = sim
+        self.clock = clock
+        self.stop_times_s: list[float] = []
+
+    def write_line(self, line: bytes) -> None:
+        if line == STOP_LINE:
+            self.stop_times_s.append(self.clock())
+            return
+        self.sim.write_line(line)
+
+    def read_line(self, timeout_s: float) -> bytes | None:
+        return self.sim.read_line(timeout_s)
+
+    def close(self) -> None:
+        self.sim.close()
+
+
+def test_stop_is_resent_while_feedback_shows_motion_and_ends_once_the_tracks_are_still() -> None:
+    clock = ManualClock(100.0)
+    board = IgnoresStop(SimulatedUGV01(clock), clock)
+    rig = Rig()
+    rig.clock, rig.sim = clock, board.sim
+    rig.client = UGV01Client(board, clock=clock)
+    rig.start_moving(0.05, 0.05)
+    rig.client.stop()
+    stop_s = clock()
+    rig.run(5.0)
+    # The 1 s resend window has passed, but the tracks still move, so STOP keeps going out.
+    assert any(stop_s + 1.5 < t < stop_s + 2.5 for t in board.stop_times_s)
+    # The board's 3 s heartbeat stops the tracks; once feedback shows them still, resends end.
+    assert board.sim.heartbeat_stops == 1
+    assert not [t for t in board.stop_times_s if t > stop_s + 4.0]

@@ -29,7 +29,11 @@ from .protocol import (
 )
 
 MIN_LEASE_S: Final = 0.05
+"""Shorter than this, normal Wi-Fi delay (median about 20 ms, often more) would expire most commands."""
+
 MAX_LEASE_S: Final = 1.0
+"""Longer than this, a stale command could drive 10 cm at the 0.10 m/s cap before it stops."""
+
 DEFAULT_LEASE_S: Final = 0.5
 """Default lease: a stale command runs about 0.5 s (5 cm at the 0.10 m/s default cap) before
 the stop; the stop itself took 0.26 s at 0.05 m/s (measured 6 Nov 2026, on the floor)."""

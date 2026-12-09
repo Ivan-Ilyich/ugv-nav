@@ -30,6 +30,7 @@ if TYPE_CHECKING:
     from ugv_nav.ugv01.transport import Transport
 
 RECORDINGS_DIR: Final = Path(__file__).resolve().parents[3] / "recordings"
+"""``recordings/`` at the repo root: this file is ``src/ugv_nav/recording/writer.py``, three folders down."""
 LINK_CSV_NAME: Final = "link.csv"
 CSV_FIELDS: Final = ("t_monotonic_s", "event", "left_m_per_s", "right_m_per_s", "line")
 

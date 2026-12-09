@@ -198,6 +198,7 @@ class HttpTransport:
         """``host`` is an address or name with an optional ``:port``, without scheme or path."""
         if not host or any(char in host for char in "/?#@ \t\r\n"):
             raise ValueError(f"host must be a bare address or name, got {host!r}")
+        # Above 2 s, one hung request would block the loop longer than the 1.5 s link timeout.
         if not 0.0 < timeout_s <= 2.0:
             raise ValueError(f"timeout_s must be in (0, 2], got {timeout_s}")
         self._endpoint = f"http://{host}/js"

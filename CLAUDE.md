@@ -1,6 +1,7 @@
 # UGV Nav — project notes for Claude
 
-Read this first. More detail: `README.md` (overview and status), `docs/hardware.md`
+Read this first. More detail: `README.md` (overview and status), `docs/architecture.md`,
+`docs/setup.md`, `docs/results.md`, `docs/code-tour.md`, `docs/hardware.md`
 (measurements), `docs/ugv01-protocol.md` (robot controller), `docs/plan.md` (later
 stages and future work), `docs/log.md` (history), `AGENTS.md` (coding rules).
 
@@ -69,19 +70,13 @@ No heavyweight safety process; the care goes into **not damaging components**.
 
 ## Evaluation standard (paper-quality)
 
-- **Split data by recording session, not by frame;** neighbouring frames are
-  near-duplicates.
-- **Freeze the test set** before any tuning; tune thresholds on validation only.
-- **Keep an "unknown" class** rather than forcing uncertain pixels into "traversable".
-- **Compare against a simple non-ML baseline,** varying only the ML component.
 - **Set numeric pass/fail limits before each test** (on the robot: stop method,
   speed cap, acceptable stop time and distance). Never mark a step done from
   simulation.
-- **Record enough to reproduce:** date, git revision, config, data/model versions,
-  seeds, session ids, artifact hashes, commands, measurements and limits. Keep
-  plans, earlier reports and new measurements apart.
+- **Record enough to reproduce:** date, git revision, config, session ids,
+  commands, measurements and limits. Keep plans, earlier reports and new
+  measurements apart.
 - **Report failures and negative results plainly,** with numbers and examples.
-  "ML didn't help" is an acceptable result.
 
 ## Plan (decided 24 November 2026)
 
@@ -158,7 +153,6 @@ Code clean-up left from the 14 November review, with no change in behaviour:
   the HTTP timeout range, `parents[3]` in `writer.py`).
 - Shorten the docstrings that carry history (`client.py`, `transport.py`, the drive
   check). Decide whether to keep `SerialTransport`.
-- `ruff format` with a set line length, in a commit of its own.
 - Tests still missing: STOP resent while feedback shows motion; a drive key with no
   link; the CSV's `send_failed` and `invalid_feedback` rows; that `run()` sets
   `minutes`.

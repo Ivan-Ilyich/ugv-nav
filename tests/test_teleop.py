@@ -73,7 +73,7 @@ class Rig:
         while self.clock() < end_s:
             assert self.teleop.step()
 
-    def last_wheel_line(self) -> bytes:
+    def last_track_line(self) -> bytes:
         return [line for line in self.sim.host_lines if line != POLL_LINE][-1]
 
     def speeds_received(self) -> set[tuple[float, float]]:
@@ -144,7 +144,7 @@ def test_q_quits_and_stops(key: str) -> None:
     rig.keys.append(key)
     rig.teleop.run()
     assert rig.sim.track_speeds_m_per_s() == STOPPED
-    assert rig.last_wheel_line() == STOP_LINE
+    assert rig.last_track_line() == STOP_LINE
     assert not rig.client.status().armed
 
 
@@ -154,7 +154,7 @@ def test_ctrl_c_stops() -> None:
     rig.press("w")
     rig.keys.append(CTRL_C)
     rig.teleop.run()
-    assert rig.sim.track_speeds_m_per_s() == STOPPED and rig.last_wheel_line() == STOP_LINE
+    assert rig.sim.track_speeds_m_per_s() == STOPPED and rig.last_track_line() == STOP_LINE
 
 
 def stopped_by_link_loss_with_the_key_held() -> Rig:
@@ -255,7 +255,7 @@ def test_no_drive_key_for_the_timeout_stops_the_robot() -> None:
     rig.press("w", then_s=0.9)
     assert rig.sim.track_speeds_m_per_s() == (S, S)  # still inside the 1.0 s
     rig.run_for(0.2)
-    assert rig.sim.track_speeds_m_per_s() == STOPPED and rig.last_wheel_line() == STOP_LINE
+    assert rig.sim.track_speeds_m_per_s() == STOPPED and rig.last_track_line() == STOP_LINE
     assert not rig.client.status().armed
     assert not rig.teleop.unwanted_stops  # a normal stop: not counted
     rig.run_for(2.0)
@@ -272,7 +272,7 @@ def test_a_frozen_input_stops_the_robot() -> None:
     assert rig.sim.track_speeds_m_per_s() == (S, S)  # a held key drives on past the timeout
     frozen_s = rig.clock()
     rig.run_for(KEY_TIMEOUT_S + 0.5)
-    assert rig.sim.track_speeds_m_per_s() == STOPPED and rig.last_wheel_line() == STOP_LINE
+    assert rig.sim.track_speeds_m_per_s() == STOPPED and rig.last_track_line() == STOP_LINE
     stop_s = next(event.time_s for event in rig.sim.motion_log if event.time_s > frozen_s)
     assert stop_s - frozen_s <= KEY_TIMEOUT_S + KEY_REPEAT_S
 
@@ -354,7 +354,7 @@ def test_space_stops_even_right_after_an_escape(typed: str) -> None:
     rig.run_for(0.3)
     rig.press("w", then_s=0.2)
     rig.press(typed, then_s=0.2)
-    assert rig.sim.track_speeds_m_per_s() == STOPPED and rig.last_wheel_line() == STOP_LINE
+    assert rig.sim.track_speeds_m_per_s() == STOPPED and rig.last_track_line() == STOP_LINE
 
 
 def test_a_lease_stop_counts_as_an_unwanted_stop() -> None:
@@ -363,7 +363,7 @@ def test_a_lease_stop_counts_as_an_unwanted_stop() -> None:
     rig.press("w", then_s=0.2)
     rig.clock.advance(0.6)  # the loop stalls for longer than the 0.5 s lease
     rig.run_for(0.05)
-    assert rig.sim.track_speeds_m_per_s() == STOPPED and rig.last_wheel_line() == STOP_LINE
+    assert rig.sim.track_speeds_m_per_s() == STOPPED and rig.last_track_line() == STOP_LINE
     assert rig.teleop.unwanted_stops == {"lease_expired": 1}
     rig.hold("w", 1.0)
     assert rig.sim.track_speeds_m_per_s() == STOPPED  # a held key does not restart it
@@ -375,7 +375,7 @@ def test_a_key_held_through_a_stall_does_not_hide_the_expired_lease() -> None:
     rig.hold("w", 0.3)
     rig.clock.advance(0.6)  # the loop stalls for longer than the 0.5 s lease
     rig.hold("w", 1.0)  # the key was held all along: the next read already has it
-    assert rig.sim.track_speeds_m_per_s() == STOPPED and rig.last_wheel_line() == STOP_LINE
+    assert rig.sim.track_speeds_m_per_s() == STOPPED and rig.last_track_line() == STOP_LINE
     assert rig.teleop.unwanted_stops == {"lease_expired": 1}
     rig.press("r")
     rig.press("w")

@@ -1,7 +1,7 @@
 """Pure motion guard: a finite command lease with stop priority and explicit re-arm.
 
 The guard decides what the robot should be commanded *now*. It holds at most
-one accepted wheel-speed command, valid until ``accepted_at + lease_s``.
+one accepted track-speed command, valid until ``accepted_at + lease_s``.
 Otherwise it outputs ``STOP``.
 
 Every stopping event (lease expiry, stop, fault, invalid command, link loss, a
@@ -23,9 +23,9 @@ from typing import Final
 from .protocol import (
     DEFAULT_SPEED_CAP_M_PER_S,
     STOP,
-    WheelSpeedCommand,
+    TrackSpeedCommand,
     check_speed_cap,
-    wheel_speed_problem,
+    track_speed_problem,
 )
 
 MIN_LEASE_S: Final = 0.05
@@ -78,7 +78,7 @@ class MotionGuard:
         self._armed = False
         self._stop_reason: StopReason | None = StopReason.NOT_ARMED
         self._detail: str | None = None
-        self._command: WheelSpeedCommand | None = None
+        self._command: TrackSpeedCommand | None = None
         self._deadline_s: float | None = None
         self._link_up = False
         self._latest_now_s: float | None = None
@@ -122,7 +122,7 @@ class MotionGuard:
             self._detail = None
         return True
 
-    def submit(self, command: WheelSpeedCommand, now_s: float) -> SubmitResult:
+    def submit(self, command: TrackSpeedCommand, now_s: float) -> SubmitResult:
         """Offer a command; if armed and valid it holds until ``now_s + lease_s``.
 
         An invalid command (non-finite, or above the speed cap) is not clamped:
@@ -130,7 +130,7 @@ class MotionGuard:
         """
         if not self._advance(now_s) or not self._armed:
             return SubmitResult.REJECTED_NOT_ARMED
-        problem = wheel_speed_problem(command, self._config.speed_cap_m_per_s)
+        problem = track_speed_problem(command, self._config.speed_cap_m_per_s)
         if problem is not None:
             self._disarm(StopReason.INVALID_COMMAND, problem)
             return SubmitResult.REJECTED_INVALID
@@ -159,7 +159,7 @@ class MotionGuard:
         self._advance(now_s)
         self._link_up = True
 
-    def output(self, now_s: float) -> WheelSpeedCommand:
+    def output(self, now_s: float) -> TrackSpeedCommand:
         """Return the command to send now: the held command within its lease, otherwise ``STOP``."""
         if not self._advance(now_s) or not self._armed or self._command is None:
             return STOP

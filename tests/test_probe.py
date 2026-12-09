@@ -15,7 +15,7 @@ import pytest
 from ugv_nav.ugv01.protocol import (
     STOP,
     FeedbackRequest,
-    WheelSpeedCommand,
+    TrackSpeedCommand,
     encode_command,
 )
 from ugv_nav.ugv01.sim import ManualClock, SimulatedUGV01
@@ -49,8 +49,8 @@ def test_probe_writes_only_stop_and_feedback_requests_and_starts_and_ends_with_s
     assert all((e.left_m_per_s, e.right_m_per_s) == (0.0, 0.0) for e in sim.motion_log)
 
 
-@pytest.mark.parametrize("command", [WheelSpeedCommand(0.0, 0.01), WheelSpeedCommand(-0.01, 0.0)])
-def test_send_refuses_any_motion_command(command: WheelSpeedCommand) -> None:
+@pytest.mark.parametrize("command", [TrackSpeedCommand(0.0, 0.01), TrackSpeedCommand(-0.01, 0.0)])
+def test_send_refuses_any_motion_command(command: TrackSpeedCommand) -> None:
     sim = SimulatedUGV01(ManualClock())
     log = probe.ProbeLog(start_s=0.0)
     with pytest.raises(RuntimeError):
@@ -60,7 +60,7 @@ def test_send_refuses_any_motion_command(command: WheelSpeedCommand) -> None:
 
 def test_send_allows_negative_zero_as_a_stop() -> None:
     sim = SimulatedUGV01(ManualClock())
-    probe.send(sim, WheelSpeedCommand(-0.0, 0.0), probe.ProbeLog(start_s=0.0))
+    probe.send(sim, TrackSpeedCommand(-0.0, 0.0), probe.ProbeLog(start_s=0.0))
     assert sim.host_lines == [STOP_LINE]
 
 

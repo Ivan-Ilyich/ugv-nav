@@ -49,7 +49,7 @@ from ugv_nav.ugv01.protocol import (
     FeedbackRequest,
     ImuFeedback,
     SpeedRateReport,
-    WheelSpeedCommand,
+    TrackSpeedCommand,
     encode_command,
     extract_json_objects,
     parse_feedback_line,
@@ -139,7 +139,7 @@ class ProbeLog:
 
 def send(transport: Transport, command: Command, log: ProbeLog) -> None:
     """Write a stop or feedback request; refuse anything that could move the robot."""
-    if isinstance(command, WheelSpeedCommand) and not command.is_stop:
+    if isinstance(command, TrackSpeedCommand) and not command.is_stop:
         raise RuntimeError("the probe never sends motion commands")
     line = encode_command(command)
     log.sent.add(line)

@@ -136,7 +136,7 @@ class Rig:
         passed: bool = drive.run_drive_check(self.check)
         return passed
 
-    def wheel_lines_since(self, index: int) -> list[bytes]:
+    def track_lines_since(self, index: int) -> list[bytes]:
         return [line for _, line in self.requests[index:] if line != POLL_LINE]
 
     def motion_times(self) -> list[float]:
@@ -164,7 +164,7 @@ def test_full_run_passes_and_every_step_measures_a_stop() -> None:
         result.peak_left_m_per_s == drive.DRIVE_SPEED_M_PER_S for result in rig.check.results
     )
     assert rig.sim.track_speeds_m_per_s() == STOPPED
-    assert rig.wheel_lines_since(0)[-1] == STOP_LINE
+    assert rig.track_lines_since(0)[-1] == STOP_LINE
 
 
 def test_step_a_stops_from_the_host_at_the_end_of_the_drive() -> None:
@@ -269,7 +269,7 @@ def test_an_outage_past_the_end_of_the_drive_fails_the_step_and_the_stop_is_retr
     ].problem is not None
     assert rig.sim.track_speeds_m_per_s() == STOPPED
     assert rig.sim.heartbeat_stops == 0  # the host's stop arrived when the link came back
-    assert rig.wheel_lines_since(0)[-1] == STOP_LINE
+    assert rig.track_lines_since(0)[-1] == STOP_LINE
 
 
 # --- Typed confirmation ----------------------------------------------------------
@@ -360,10 +360,10 @@ def test_ctrl_c_sends_stop_wherever_it_lands(where: tuple[str, str], moving: boo
     assert not rig.run()
     assert rig.interrupted_at is not None
     assert (rig.speeds_at_interrupt != STOPPED) is moving  # otherwise this case proves nothing
-    after = rig.wheel_lines_since(rig.interrupted_at)
+    after = rig.track_lines_since(rig.interrupted_at)
     assert after and set(after) == {
         STOP_LINE
-    }  # the very next wheel line is STOP, and no motion follows
+    }  # the very next track line is STOP, and no motion follows
     assert rig.sim.track_speeds_m_per_s() == STOPPED
 
 
@@ -388,7 +388,7 @@ def test_ctrl_c_inside_an_http_request_sends_stop() -> None:
 
     rig.before_request = press_during_a_motion_write
     assert not rig.run()
-    assert set(rig.wheel_lines_since(rig.interrupted_at or 0)) == {STOP_LINE}
+    assert set(rig.track_lines_since(rig.interrupted_at or 0)) == {STOP_LINE}
     assert rig.sim.track_speeds_m_per_s() == STOPPED
 
 
@@ -399,7 +399,7 @@ def test_a_second_ctrl_c_cannot_cut_the_stop_short() -> None:
     assert rig.interrupts == []
     assert rig.sim.track_speeds_m_per_s() == STOPPED
     assert (
-        rig.wheel_lines_since(rig.interrupted_at or 0)[0] == STOP_LINE
+        rig.track_lines_since(rig.interrupted_at or 0)[0] == STOP_LINE
     )  # restarted with a fresh STOP
 
 
@@ -452,13 +452,13 @@ def test_a_dead_link_is_reported_as_stop_not_confirmed(capsys: pytest.CaptureFix
 # --- Speed cap and the guard -----------------------------------------------------
 
 
-def wheel_commands_on_the_wire(rig: Rig) -> list[dict[str, float]]:
+def track_commands_on_the_wire(rig: Rig) -> list[dict[str, float]]:
     commands = [json.loads(line) for _, line in rig.requests]
     return [command for command in commands if command["T"] == 1]
 
 
 def speeds_on_the_wire(rig: Rig) -> set[tuple[float, float]]:
-    return {(command["L"], command["R"]) for command in wheel_commands_on_the_wire(rig)}
+    return {(command["L"], command["R"]) for command in track_commands_on_the_wire(rig)}
 
 
 def test_only_stop_and_the_drive_speed_ever_reach_the_wire() -> None:

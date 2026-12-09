@@ -69,19 +69,13 @@ No heavyweight safety process; the care goes into **not damaging components**.
 
 ## Evaluation standard (paper-quality)
 
-- **Split data by recording session, not by frame;** neighbouring frames are
-  near-duplicates.
-- **Freeze the test set** before any tuning; tune thresholds on validation only.
-- **Keep an "unknown" class** rather than forcing uncertain pixels into "traversable".
-- **Compare against a simple non-ML baseline,** varying only the ML component.
 - **Set numeric pass/fail limits before each test** (on the robot: stop method,
   speed cap, acceptable stop time and distance). Never mark a step done from
   simulation.
-- **Record enough to reproduce:** date, git revision, config, data/model versions,
-  seeds, session ids, artifact hashes, commands, measurements and limits. Keep
-  plans, earlier reports and new measurements apart.
+- **Record enough to reproduce:** date, git revision, config, session ids,
+  commands, measurements and limits. Keep plans, earlier reports and new
+  measurements apart.
 - **Report failures and negative results plainly,** with numbers and examples.
-  "ML didn't help" is an acceptable result.
 
 ## Plan (decided 24 November 2026)
 

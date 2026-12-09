@@ -1,5 +1,7 @@
 # UGV Nav
 
+[![CI](https://github.com/Ivan-Ilyich/ugv-nav/actions/workflows/ci.yml/badge.svg)](https://github.com/Ivan-Ilyich/ugv-nav/actions/workflows/ci.yml)
+
 Author: Christos Natsios
 
 <img src="docs/images/robot.jpg" alt="The UGV01 robot with the Jetson, power bank and RealSense camera mounted" width="400">
@@ -58,6 +60,9 @@ Python 3.12 and [uv](https://docs.astral.sh/uv/), with the pinned `uv.lock`:
     uv run pytest -q     # 257 tests, all against the simulated board or fakes
     uv run mypy          # strict; covers src/, tests/ and the two robot tools
     uv run ruff check .
+    uv run ruff format --check .
+
+GitHub runs the same four checks on every push.
 
 ## Where things are
 
@@ -85,26 +90,27 @@ weights and credentials stay out of git.
 
 A small tracked robot that drives itself to a goal in a measured, supervised area
 (first a room, then a balcony), avoids obstacles and no-go regions, and stops on
-command or when control or sensor input is lost. First comes a version that uses
-geometry only, with no ML. Then one ML part is added and compared with it: route
-success, how often a person has to step in, unsafe attempts, time and compute
-cost. Failures are reported, and "ML adds no benefit" is a valid result. None of
-this is built yet.
+command or when control or sensor input is lost. It uses geometry only (camera
+depth, wheel speeds, gyro): no machine learning. Driving to a goal is not built
+yet.
 
-**Candidate ML task:** visual traversability (which ground can this robot drive
-on?). No model, architecture or dataset is chosen yet; see the
-[assessment](docs/plan.md#ml-task-decision).
+## Future work
+
+The classical robot is meant to be the baseline for a later MSc project. That
+project would add one learned component, for example deciding from the camera
+image which ground the robot can drive on, and measure whether it beats the
+geometry-only version on the same routes. None of it is in this repo.
 
 ## Hardware
 
 Waveshare UGV01 tracked robot (stock controller and drivetrain), NVIDIA Jetson Orin
 Nano Super 8 GB, RealSense D435i camera, UGREEN PB205 power bank (powers the
 Jetson) and a printed mount modelled in Python
-([`hardware/jetson-bank-mount/`](hardware/jetson-bank-mount/)). Development and local
-ML on a MacBook Pro M4 (48 GB); the Jetson is flashed from a ThinkPad P50 (Ubuntu).
+([`hardware/jetson-bank-mount/`](hardware/jetson-bank-mount/)). Development on a
+MacBook Pro M4 (48 GB); the Jetson is flashed from a ThinkPad P50 (Ubuntu).
 
 ## More
 
 [Log](docs/log.md), [hardware results](docs/hardware.md), [plan](docs/plan.md),
 [code reuse](docs/reuse.md), [conventions](AGENTS.md), [decisions](CLAUDE.md).
-A personal project, developed with an AI coding assistant.
+A personal project, developed with an AI coding assistant. MIT licence ([LICENSE](LICENSE)).

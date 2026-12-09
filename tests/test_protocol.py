@@ -44,7 +44,9 @@ def parse(line: bytes | str) -> list[BaseFeedback | ImuFeedback | SpeedRateRepor
         (FeedbackRequest.SPEED_RATE, b'{"T":139}\n'),
     ],
 )
-def test_encoding_is_one_exact_json_line(command: WheelSpeedCommand | FeedbackRequest, expected: bytes) -> None:
+def test_encoding_is_one_exact_json_line(
+    command: WheelSpeedCommand | FeedbackRequest, expected: bytes
+) -> None:
     assert encode_command(command) == expected
 
 
@@ -70,7 +72,10 @@ def test_encoder_rejects_non_finite_non_numeric_and_over_cap(left: object, right
 
 def test_speed_cap_is_inclusive_and_configurable() -> None:
     assert encode_command(WheelSpeedCommand(0.1, -0.1)) == b'{"T":1,"L":0.1,"R":-0.1}\n'
-    assert encode_command(WheelSpeedCommand(0.3, 0.0), speed_cap_m_per_s=0.3) == b'{"T":1,"L":0.3,"R":0.0}\n'
+    assert (
+        encode_command(WheelSpeedCommand(0.3, 0.0), speed_cap_m_per_s=0.3)
+        == b'{"T":1,"L":0.3,"R":0.0}\n'
+    )
 
 
 @pytest.mark.parametrize("cap", [0.0, -0.1, 0.51, 2.0, math.nan, math.inf])
@@ -79,7 +84,9 @@ def test_speed_cap_cannot_be_configured_beyond_the_absolute_ceiling(cap: float) 
         encode_command(STOP, speed_cap_m_per_s=cap)
 
 
-@pytest.mark.parametrize("line", [b'{"T":130}', b'{"T":130}\n{"T":1}\n', b"\n", b'{"T":1,\n"L":0}\n'])
+@pytest.mark.parametrize(
+    "line", [b'{"T":130}', b'{"T":130}\n{"T":1}\n', b"\n", b'{"T":1,\n"L":0}\n']
+)
 def test_frame_check_rejects_anything_but_one_terminated_line(line: bytes) -> None:
     with pytest.raises(ValueError):
         check_frame(line)
@@ -161,7 +168,9 @@ def test_truncated_feedback_never_yields_a_message() -> None:
 
 
 def test_glued_wifi_status_is_split_from_the_following_feedback() -> None:
-    line = b'{"ip":"192.0.2.1","rssi":-48}{"T":1001,"L":0.05,"R":0.04,"r":0,"p":0,"y":0,"v":11.9}\r\n'
+    line = (
+        b'{"ip":"192.0.2.1","rssi":-48}{"T":1001,"L":0.05,"R":0.04,"r":0,"p":0,"y":0,"v":11.9}\r\n'
+    )
     [feedback] = parse(line)
     assert isinstance(feedback, BaseFeedback)
     assert feedback.valid and (feedback.left_m_per_s, feedback.right_m_per_s) == (0.05, 0.04)
@@ -171,7 +180,11 @@ def test_imu_and_speed_rate_replies() -> None:
     imu_line = b'{"T":1002,"r":0.1,"p":0.2,"y":3,"ax":10,"ay":-5,"az":998,"gx":0.5,"gy":0,"gz":-0.25,"mx":12,"my":-3}'
     [imu] = parse(imu_line)
     assert isinstance(imu, ImuFeedback)
-    assert imu.valid and imu.accel_mg == (10.0, -5.0, 998.0) and imu.gyro_deg_per_s == (0.5, 0.0, -0.25)
+    assert (
+        imu.valid
+        and imu.accel_mg == (10.0, -5.0, 998.0)
+        and imu.gyro_deg_per_s == (0.5, 0.0, -0.25)
+    )
     assert imu.mag_ut is None  # mz missing
     [rate] = parse(b'{"T":139,"L":1,"R":0.5}')
     assert isinstance(rate, SpeedRateReport) and rate.valid
@@ -198,7 +211,7 @@ def test_line_splitter_reassembles_byte_by_byte_and_strips_crlf() -> None:
     for index in range(len(data)):
         lines += splitter.feed(data[index : index + 1])
     assert lines == [b"noise", b'{"T":1001,"L":0,"R":0}']
-    assert splitter.feed(b'0}\n') == [b'{"T":130}']
+    assert splitter.feed(b"0}\n") == [b'{"T":130}']
 
 
 def test_line_splitter_drops_overlong_lines_and_recovers() -> None:

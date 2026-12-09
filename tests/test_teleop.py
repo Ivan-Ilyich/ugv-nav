@@ -113,7 +113,9 @@ def test_every_command_sent_is_within_the_cap_and_other_keys_do_nothing() -> Non
     assert rig.speeds_received() == {STOPPED}  # only the client's stops
     for key in "wasd":
         rig.press(key)
-    speeds = [abs(v) for event in rig.sim.motion_log for v in (event.left_m_per_s, event.right_m_per_s)]
+    speeds = [
+        abs(v) for event in rig.sim.motion_log for v in (event.left_m_per_s, event.right_m_per_s)
+    ]
     assert speeds and max(speeds) == DEFAULT_SPEED_CAP_M_PER_S
 
 
@@ -190,7 +192,9 @@ def test_a_held_key_through_a_link_loss_and_recovery_does_not_move_the_robot(
     assert speeds_received_since(rig, first) == {STOPPED}
     assert rig.sim.track_speeds_m_per_s() == STOPPED
     assert rig.teleop.unwanted_stops == {"link_lost": 1}
-    assert capsys.readouterr().out.splitlines() == ["Stopped: link lost. Press r to re-arm."]  # one line only
+    assert capsys.readouterr().out.splitlines() == [
+        "Stopped: link lost. Press r to re-arm."
+    ]  # one line only
 
 
 def test_r_then_a_drive_key_moves_again() -> None:
@@ -387,14 +391,20 @@ def test_space_and_q_are_not_unwanted_stops() -> None:
     rig.keys.append("q")
     rig.teleop.run()
     assert not rig.teleop.unwanted_stops
-    assert rig.teleop.summary() == f"Unwanted stops: 0 in {rig.teleop.minutes:.1f} min (0.00 per minute)"
+    assert (
+        rig.teleop.summary()
+        == f"Unwanted stops: 0 in {rig.teleop.minutes:.1f} min (0.00 per minute)"
+    )
 
 
 def test_summary_gives_count_rate_and_reasons() -> None:
     rig = Rig()
     rig.teleop.unwanted_stops.update(link_lost=2, lease_expired=1)
     rig.teleop.minutes = 2.0
-    assert rig.teleop.summary() == "Unwanted stops: 3 in 2.0 min (1.50 per minute): lease_expired 1, link_lost 2"
+    assert (
+        rig.teleop.summary()
+        == "Unwanted stops: 3 in 2.0 min (1.50 per minute): lease_expired 1, link_lost 2"
+    )
 
 
 def test_csv_records_every_sent_line_and_every_feedback_with_monotonic_times() -> None:

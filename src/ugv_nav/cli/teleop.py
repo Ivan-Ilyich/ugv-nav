@@ -131,7 +131,9 @@ def keys_in(text: str) -> tuple[list[str], str]:
 def checked_speed(speed_m_per_s: float) -> float:
     """Return ``speed_m_per_s`` if it is in (0, cap]; raise ValueError otherwise."""
     if not 0.0 < speed_m_per_s <= DEFAULT_SPEED_CAP_M_PER_S:
-        raise ValueError(f"speed must be in (0, {DEFAULT_SPEED_CAP_M_PER_S}] m/s, got {speed_m_per_s!r}")
+        raise ValueError(
+            f"speed must be in (0, {DEFAULT_SPEED_CAP_M_PER_S}] m/s, got {speed_m_per_s!r}"
+        )
     return speed_m_per_s
 
 
@@ -146,7 +148,9 @@ def speed_arg(text: str) -> float:
 def checked_key_timeout(key_timeout_s: float) -> float:
     """Return ``key_timeout_s`` if it is in (0, MAX_KEY_TIMEOUT_S]; raise ValueError otherwise."""
     if not 0.0 < key_timeout_s <= MAX_KEY_TIMEOUT_S:
-        raise ValueError(f"key timeout must be in (0, {MAX_KEY_TIMEOUT_S}] s, got {key_timeout_s!r}")
+        raise ValueError(
+            f"key timeout must be in (0, {MAX_KEY_TIMEOUT_S}] s, got {key_timeout_s!r}"
+        )
     return key_timeout_s
 
 
@@ -241,7 +245,9 @@ class Teleop:
         total = self.unwanted_stops.total()
         rate = total / self.minutes if self.minutes > 0 else 0.0
         text = f"Unwanted stops: {total} in {self.minutes:.1f} min ({rate:.2f} per minute)"
-        reasons = ", ".join(f"{reason} {count}" for reason, count in sorted(self.unwanted_stops.items()))
+        reasons = ", ".join(
+            f"{reason} {count}" for reason, count in sorted(self.unwanted_stops.items())
+        )
         return f"{text}: {reasons}" if reasons else text
 
     def _drive(self, speeds: tuple[float, float], now_s: float) -> None:
@@ -318,7 +324,9 @@ def main() -> int:
         default=DEFAULT_KEY_TIMEOUT_S,
         help=f"stop when no drive key has arrived for this many seconds (default %(default)s, max {MAX_KEY_TIMEOUT_S})",
     )
-    parser.add_argument("--out-dir", type=Path, default=RECORDINGS_DIR, help="where the session folder goes")
+    parser.add_argument(
+        "--out-dir", type=Path, default=RECORDINGS_DIR, help="where the session folder goes"
+    )
     args = parser.parse_args()
     if not sys.stdin.isatty():
         parser.error("needs a terminal for the keys: log in with 'ssh jetson' or use 'ssh -t'")
@@ -339,8 +347,12 @@ def main() -> int:
     print(HELP)
     saved = termios.tcgetattr(stdin)
     with (session / LINK_CSV_NAME).open("x", newline="") as csv_file:
-        client = UGV01Client(LinkRecorder(HttpTransport(args.http), csv_file, time.monotonic), CLIENT_CONFIG)
-        teleop = Teleop(client, read_keys=read_keys, speed_m_per_s=args.speed, key_timeout_s=args.key_timeout)
+        client = UGV01Client(
+            LinkRecorder(HttpTransport(args.http), csv_file, time.monotonic), CLIENT_CONFIG
+        )
+        teleop = Teleop(
+            client, read_keys=read_keys, speed_m_per_s=args.speed, key_timeout_s=args.key_timeout
+        )
         try:
             tty.setcbreak(stdin)  # keys arrive at once and are not echoed; Ctrl+C still works
             teleop.run()

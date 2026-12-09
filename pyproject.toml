@@ -1,8 +1,9 @@
 [project]
 name = "ugv-nav"
 version = "0.1.0"
-description = "Bounded navigation for a Waveshare UGV01 in a small test area (room, then balcony), with one evaluated ML contribution."
+description = "Guarded driving and geometry-only navigation for a Waveshare UGV01 tracked robot."
 readme = "README.md"
+license = "MIT"
 requires-python = ">=3.12"
 dependencies = [
     "pyserial>=3.5,<4",
@@ -31,6 +32,7 @@ files = ["src", "tests", "tools/ugv01_probe.py", "tools/ugv01_drive_check.py"]
 
 [tool.ruff]
 target-version = "py312"
+line-length = 100
 
 [tool.ruff.lint]
 extend-select = ["I", "PYI", "EXE"]

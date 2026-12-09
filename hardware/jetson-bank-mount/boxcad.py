@@ -4,6 +4,7 @@ The part is voxelised on the non-uniform grid formed by every box edge, so the
 extracted boundary is exact (no approximation), watertight and manifold as long
 as solid cells never touch only along an edge or a corner.
 """
+
 from __future__ import annotations
 
 import struct
@@ -88,17 +89,29 @@ class Part:
                     z0, z1 = zs[k], zs[k + 1]
                     # -X face
                     if not is_solid(i - 1, j, k):
-                        tris += quad((-1, 0, 0), (x0, y0, z0), (x0, y0, z1), (x0, y1, z1), (x0, y1, z0))
+                        tris += quad(
+                            (-1, 0, 0), (x0, y0, z0), (x0, y0, z1), (x0, y1, z1), (x0, y1, z0)
+                        )
                     if not is_solid(i + 1, j, k):
-                        tris += quad((1, 0, 0), (x1, y0, z0), (x1, y1, z0), (x1, y1, z1), (x1, y0, z1))
+                        tris += quad(
+                            (1, 0, 0), (x1, y0, z0), (x1, y1, z0), (x1, y1, z1), (x1, y0, z1)
+                        )
                     if not is_solid(i, j - 1, k):
-                        tris += quad((0, -1, 0), (x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1))
+                        tris += quad(
+                            (0, -1, 0), (x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1)
+                        )
                     if not is_solid(i, j + 1, k):
-                        tris += quad((0, 1, 0), (x0, y1, z0), (x0, y1, z1), (x1, y1, z1), (x1, y1, z0))
+                        tris += quad(
+                            (0, 1, 0), (x0, y1, z0), (x0, y1, z1), (x1, y1, z1), (x1, y1, z0)
+                        )
                     if not is_solid(i, j, k - 1):
-                        tris += quad((0, 0, -1), (x0, y0, z0), (x0, y1, z0), (x1, y1, z0), (x1, y0, z0))
+                        tris += quad(
+                            (0, 0, -1), (x0, y0, z0), (x0, y1, z0), (x1, y1, z0), (x1, y0, z0)
+                        )
                     if not is_solid(i, j, k + 1):
-                        tris += quad((0, 0, 1), (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1))
+                        tris += quad(
+                            (0, 0, 1), (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)
+                        )
         return tris
 
     def volume_mm3(self) -> float:

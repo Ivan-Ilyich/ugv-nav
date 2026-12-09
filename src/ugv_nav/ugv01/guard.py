@@ -64,7 +64,9 @@ class GuardConfig:
 
     def __post_init__(self) -> None:
         if not MIN_LEASE_S <= self.lease_s <= MAX_LEASE_S:
-            raise ValueError(f"lease_s must be in [{MIN_LEASE_S}, {MAX_LEASE_S}] s, got {self.lease_s!r}")
+            raise ValueError(
+                f"lease_s must be in [{MIN_LEASE_S}, {MAX_LEASE_S}] s, got {self.lease_s!r}"
+            )
         check_speed_cap(self.speed_cap_m_per_s)
 
 
@@ -165,8 +167,13 @@ class MotionGuard:
 
     def _advance(self, now_s: float) -> bool:
         """Record ``now_s`` and expire the lease. Returns False (and disarms) for invalid time."""
-        if not math.isfinite(now_s) or (self._latest_now_s is not None and now_s < self._latest_now_s):
-            self._disarm(StopReason.CLOCK_ERROR, f"invalid time {now_s!r} (latest was {self._latest_now_s!r})")
+        if not math.isfinite(now_s) or (
+            self._latest_now_s is not None and now_s < self._latest_now_s
+        ):
+            self._disarm(
+                StopReason.CLOCK_ERROR,
+                f"invalid time {now_s!r} (latest was {self._latest_now_s!r})",
+            )
             return False
         self._latest_now_s = now_s
         if self._deadline_s is not None and now_s >= self._deadline_s:

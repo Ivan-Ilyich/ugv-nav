@@ -57,8 +57,12 @@ class StreamWindow:
         self.last_number, self.last_ts = number, ts
 
     def flush(self) -> dict[str, Any]:
-        out = {"frames": self.frames, "gaps": self.gaps, "resets": self.resets,
-               "max_interval_ms": round(self.max_interval_ms, 1)}
+        out = {
+            "frames": self.frames,
+            "gaps": self.gaps,
+            "resets": self.resets,
+            "max_interval_ms": round(self.max_interval_ms, 1),
+        }
         self.frames = self.gaps = self.resets = 0
         self.max_interval_ms = 0.0
         return out  # last_number/last_ts carry over so gaps across windows count
@@ -101,8 +105,11 @@ def percentiles(values: list[float]) -> dict[str, float] | None:
     if not values:
         return None
     arr = np.asarray(values)
-    return {"median": round(float(np.median(arr)), 2), "p95": round(float(np.percentile(arr, 95)), 2),
-            "max": round(float(arr.max()), 2)}
+    return {
+        "median": round(float(np.median(arr)), 2),
+        "p95": round(float(np.percentile(arr, 95)), 2),
+        "max": round(float(arr.max()), 2),
+    }
 
 
 def soak(minutes: float, interval_s: float, out: Path) -> dict[str, Any]:
@@ -123,11 +130,16 @@ def soak(minutes: float, interval_s: float, out: Path) -> dict[str, Any]:
 
     def count(f: rs.frame) -> None:
         ts = f.get_timestamp()
-        if f.is_motion_frame() and f.get_frame_timestamp_domain() == rs.timestamp_domain.global_time \
-                and not start_wall_ms <= ts <= time.time() * 1000.0 + 1000.0:
+        if (
+            f.is_motion_frame()
+            and f.get_frame_timestamp_domain() == rs.timestamp_domain.global_time
+            and not start_wall_ms <= ts <= time.time() * 1000.0 + 1000.0
+        ):
             totals.stale += 1  # start-up IMU samples stamped before the session or far ahead
             return
-        windows.setdefault(f.get_profile().stream_name(), StreamWindow()).add(f.get_frame_number(), ts)
+        windows.setdefault(f.get_profile().stream_name(), StreamWindow()).add(
+            f.get_frame_number(), ts
+        )
 
     def on_frame(frame: rs.frame) -> None:
         if not frame.is_frameset():
@@ -188,14 +200,17 @@ def soak(minutes: float, interval_s: float, out: Path) -> dict[str, Any]:
     return summarize(lines, interval_s, sdk_build(), with_imu, out)
 
 
-def summarize(lines: list[dict[str, Any]], interval_s: float, sdk: dict[str, str],
-              with_imu: bool, out: Path) -> dict[str, Any]:
+def summarize(
+    lines: list[dict[str, Any]], interval_s: float, sdk: dict[str, str], with_imu: bool, out: Path
+) -> dict[str, Any]:
     """Reduce interval lines to totals and first/last/max values (pure)."""
     steady = lines[1:]  # the first interval contains start-up transients
     streams: dict[str, dict[str, Any]] = {}
     for line in steady:
         for name, s in line["streams"].items():
-            agg = streams.setdefault(name, {"frames": 0, "gaps": 0, "resets": 0, "max_interval_ms": 0.0})
+            agg = streams.setdefault(
+                name, {"frames": 0, "gaps": 0, "resets": 0, "max_interval_ms": 0.0}
+            )
             agg["frames"] += s["frames"]
             agg["gaps"] += s["gaps"]
             agg["resets"] += s["resets"]
@@ -212,18 +227,29 @@ def summarize(lines: list[dict[str, Any]], interval_s: float, sdk: dict[str, str
         "steady_seconds": seconds,
         "streams_steady": streams,
         "processed_per_s": [round(line["processed"] / interval_s, 1) for line in lines],
-        "process_ms_p95_max": max((line["process_ms"]["p95"] for line in lines if line["process_ms"]), default=None),
+        "process_ms_p95_max": max(
+            (line["process_ms"]["p95"] for line in lines if line["process_ms"]), default=None
+        ),
         "queue_drops_total": lines[-1]["queue_drops_total"] if lines else None,
         "stale_total": lines[-1]["stale_total"] if lines else None,
         "temps_first_last_max": {
-            k: [lines[0]["temps_c"].get(k), lines[-1]["temps_c"].get(k),
-                max(line["temps_c"].get(k, float("-inf")) for line in lines)] for k in temp_keys
-        } if lines else {},
+            k: [
+                lines[0]["temps_c"].get(k),
+                lines[-1]["temps_c"].get(k),
+                max(line["temps_c"].get(k, float("-inf")) for line in lines),
+            ]
+            for k in temp_keys
+        }
+        if lines
+        else {},
         "clocks_min": {
             k: min(line["clocks"][k] for line in lines if k in line["clocks"])
             for k in sorted({k for line in lines for k in line["clocks"]})
         },
-        "files": {"intervals": out.with_suffix(".jsonl").name, "tegrastats": out.with_suffix(".tegrastats.log").name},
+        "files": {
+            "intervals": out.with_suffix(".jsonl").name,
+            "tegrastats": out.with_suffix(".tegrastats.log").name,
+        },
     }
 
 

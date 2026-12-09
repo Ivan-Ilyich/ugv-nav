@@ -15,7 +15,9 @@ POLL_LINE = b'{"T":130}\n'
 class FakePort:
     """Stands in for an open ``serial.Serial``: queued read chunks, recorded writes."""
 
-    def __init__(self, chunks: list[bytes] | None = None, *, write_result: int | Exception | None = None) -> None:
+    def __init__(
+        self, chunks: list[bytes] | None = None, *, write_result: int | Exception | None = None
+    ) -> None:
         self.chunks = list(chunks or [])
         self.write_result = write_result  # None: full write; int: bytes written; Exception: raised
         self.timeout: float | None = None
@@ -97,7 +99,9 @@ def test_unterminated_garbage_shows_in_the_raw_counters() -> None:
     assert transport.overflowed_lines == 1 and transport.pending_bytes == 0
 
 
-def test_open_clears_rts_then_dtr_only_after_the_port_is_open(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_open_clears_rts_then_dtr_only_after_the_port_is_open(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     events: list[str] = []
 
     class RecordingSerial:

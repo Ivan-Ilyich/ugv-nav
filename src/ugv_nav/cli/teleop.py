@@ -223,7 +223,7 @@ class Teleop:
         if self._target is not None:
             # Renews the 0.5 s lease, or finds that it ran out or the link was lost. This comes
             # before the keys: a drive key re-arms the client, so a held key would hide the stop.
-            self._client.send_wheel_speeds(*self._target)
+            self._client.send_track_speeds(*self._target)
             self._lock_if_stopped(self._client.status())
         for key in keys:
             if key == "q":
@@ -257,7 +257,7 @@ class Teleop:
             return
         self._last_drive_key_s = now_s
         self._target = speeds
-        self._client.send_wheel_speeds(*speeds)
+        self._client.send_track_speeds(*speeds)
 
     def _lock_if_stopped(self, status: ClientStatus) -> None:
         """If the client stopped the robot during a drive, count the stop and lock the drive keys."""

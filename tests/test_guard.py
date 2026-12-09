@@ -7,10 +7,10 @@ import math
 import pytest
 
 from ugv_nav.ugv01.guard import GuardConfig, MotionGuard, StopReason, SubmitResult
-from ugv_nav.ugv01.protocol import STOP, WheelSpeedCommand
+from ugv_nav.ugv01.protocol import STOP, TrackSpeedCommand
 
-FORWARD = WheelSpeedCommand(0.08, 0.08)
-TURN = WheelSpeedCommand(-0.05, 0.05)
+FORWARD = TrackSpeedCommand(0.08, 0.08)
+TURN = TrackSpeedCommand(-0.05, 0.05)
 
 
 def armed_guard(now_s: float = 0.0, lease_s: float = 0.5) -> MotionGuard:
@@ -72,14 +72,14 @@ def test_stop_has_priority_and_requires_rearm_and_a_new_command() -> None:
 @pytest.mark.parametrize(
     "bad",
     [
-        WheelSpeedCommand(math.nan, 0.0),
-        WheelSpeedCommand(0.0, math.inf),
-        WheelSpeedCommand(0.2, 0.0),
-        WheelSpeedCommand(0.0, -0.11),
+        TrackSpeedCommand(math.nan, 0.0),
+        TrackSpeedCommand(0.0, math.inf),
+        TrackSpeedCommand(0.2, 0.0),
+        TrackSpeedCommand(0.0, -0.11),
     ],
 )
 def test_invalid_command_is_rejected_not_clamped_and_stops_the_previous_one(
-    bad: WheelSpeedCommand,
+    bad: TrackSpeedCommand,
 ) -> None:
     guard = armed_guard()
     guard.submit(FORWARD, 0.0)

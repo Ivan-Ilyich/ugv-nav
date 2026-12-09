@@ -70,14 +70,14 @@ class CommandRejected(ValueError):
 
 
 @dataclass(frozen=True, slots=True)
-class WheelSpeedCommand:
+class TrackSpeedCommand:
     """Left/right track speed setpoints for ``{"T":1,"L":..,"R":..}`` (CMD_SPEED_CTRL).
 
     Metres per second on the closed-loop UGV01 path (mainType 3). Positive is
     forward (seen on the robot on 6 November 2026); left/right mapping is unverified.
 
     Construction does not validate, so a guard can record a bad command as a
-    fault; ``wheel_speed_problem`` and ``encode_command`` do the checking.
+    fault; ``track_speed_problem`` and ``encode_command`` do the checking.
     """
 
     left_m_per_s: float
@@ -89,7 +89,7 @@ class WheelSpeedCommand:
         return self.left_m_per_s == 0 and self.right_m_per_s == 0
 
 
-STOP: Final = WheelSpeedCommand(0.0, 0.0)
+STOP: Final = TrackSpeedCommand(0.0, 0.0)
 """The normal stop: ``{"T":1,"L":0.0,"R":0.0}``. There is no latched stop in this firmware."""
 
 
@@ -101,7 +101,7 @@ class FeedbackRequest(Enum):
     SPEED_RATE = CommandType.GET_SPEED_RATE  # reply: T:139
 
 
-Command = WheelSpeedCommand | FeedbackRequest
+Command = TrackSpeedCommand | FeedbackRequest
 
 
 def _as_finite_float(value: object) -> float | None:
@@ -125,7 +125,7 @@ def check_speed_cap(speed_cap_m_per_s: float) -> float:
     return cap
 
 
-def wheel_speed_problem(command: WheelSpeedCommand, speed_cap_m_per_s: float) -> str | None:
+def track_speed_problem(command: TrackSpeedCommand, speed_cap_m_per_s: float) -> str | None:
     """Return why ``command`` must not be sent, or None if both speeds are finite and within the cap.
 
     Out-of-cap values are rejected rather than clamped: a value above the cap
@@ -152,12 +152,12 @@ def encode_command(
 ) -> bytes:
     """Encode one command as a single ASCII JSON line ending in ``\\n``.
 
-    Raises ``CommandRejected`` for non-finite or out-of-cap wheel speeds and for
+    Raises ``CommandRejected`` for non-finite or out-of-cap track speeds and for
     any type outside the allow-list, so out-of-bounds bytes are never produced.
     """
     payload: dict[str, int | float]
-    if isinstance(command, WheelSpeedCommand):
-        problem = wheel_speed_problem(command, speed_cap_m_per_s)
+    if isinstance(command, TrackSpeedCommand):
+        problem = track_speed_problem(command, speed_cap_m_per_s)
         if problem is not None:
             raise CommandRejected(problem)
         payload = {

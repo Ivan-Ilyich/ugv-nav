@@ -39,14 +39,14 @@ class Rig:
         while self.now() < end_s - 1e-9:
             self.clock.advance(TICK_S)
             if planner is not None:
-                self.client.send_wheel_speeds(*planner)
+                self.client.send_track_speeds(*planner)
             status = self.client.tick()
         return status
 
     def start_moving(self, left_m_per_s: float, right_m_per_s: float) -> None:
         self.run(0.3)  # polled feedback brings the link up
         assert self.client.arm()
-        result = self.client.send_wheel_speeds(left_m_per_s, right_m_per_s)
+        result = self.client.send_track_speeds(left_m_per_s, right_m_per_s)
         assert result is SubmitResult.ACCEPTED
         self.run(0.3, planner=(left_m_per_s, right_m_per_s))
         assert self.sim.track_speeds_m_per_s() == (left_m_per_s, right_m_per_s)
@@ -75,7 +75,7 @@ def test_motion_writes_are_rate_bounded_however_fast_the_caller_ticks() -> None:
     first = len(rig.sim.motion_log)
     for _ in range(1000):  # 1 s at 1 kHz with a fresh command every tick
         rig.clock.advance(0.001)
-        rig.client.send_wheel_speeds(0.05, 0.05)
+        rig.client.send_track_speeds(0.05, 0.05)
         rig.client.tick()
     assert 9 <= len(rig.motion_received_since(first)) <= 11
 
@@ -85,7 +85,7 @@ def test_explicit_stop_is_written_at_once_resent_for_a_bounded_window_then_quiet
     rig.start_moving(0.08, 0.08)
     rig.client.stop()
     assert rig.sim.track_speeds_m_per_s() == STOPPED  # no tick needed
-    assert rig.client.send_wheel_speeds(0.08, 0.08) is SubmitResult.REJECTED_NOT_ARMED
+    assert rig.client.send_track_speeds(0.08, 0.08) is SubmitResult.REJECTED_NOT_ARMED
     first = len(rig.sim.motion_log) - 1
     rig.run(1.5)
     stops = rig.motion_received_since(first)
@@ -100,7 +100,7 @@ def test_a_late_tick_writes_stop_because_the_lease_is_checked_on_the_client_cloc
     config = ClientConfig(link_timeout_s=2.0)  # so that only the lease can stop the command
     rig = Rig(config)
     rig.start_moving(0.08, 0.08)
-    assert rig.client.send_wheel_speeds(0.08, 0.08) is SubmitResult.ACCEPTED
+    assert rig.client.send_track_speeds(0.08, 0.08) is SubmitResult.ACCEPTED
     deadline_s = rig.now() + config.lease_s
     rig.clock.advance(1.5)  # the caller stalls: no ticks until well after the lease
     status = rig.client.tick()
@@ -145,7 +145,7 @@ def test_invalid_clock_readings_write_stop_and_disarm_without_wedging_the_poll()
 def test_invalid_speed_is_rejected_and_the_next_tick_writes_stop() -> None:
     rig = Rig()
     rig.start_moving(0.08, 0.08)
-    assert rig.client.send_wheel_speeds(math.nan, 0.0) is SubmitResult.REJECTED_INVALID
+    assert rig.client.send_track_speeds(math.nan, 0.0) is SubmitResult.REJECTED_INVALID
     first = len(rig.sim.motion_log)
     rig.clock.advance(TICK_S)
     status = rig.client.tick()
@@ -226,7 +226,7 @@ def test_silent_link_loss_stops_and_reconnect_sends_stop_never_stale_motion() ->
     assert rig.sim.track_speeds_m_per_s() == STOPPED
     assert rig.sim.heartbeat_stops == 0  # the host's stop arrived first
     assert rig.client.arm()
-    assert rig.client.send_wheel_speeds(0.03, 0.03) is SubmitResult.ACCEPTED
+    assert rig.client.send_track_speeds(0.03, 0.03) is SubmitResult.ACCEPTED
     rig.run(0.3, planner=(0.03, 0.03))
     assert rig.sim.track_speeds_m_per_s() == (0.03, 0.03)
 
@@ -260,7 +260,7 @@ def test_transport_errors_show_as_a_feedback_gap_and_never_raise() -> None:
     rig.sim.set_disconnected(False)
     status = rig.run(0.5, planner=(0.08, 0.08))
     assert status.link_up and not status.armed  # stays disarmed until arm()
-    assert rig.client.send_wheel_speeds(0.08, 0.08) is SubmitResult.REJECTED_NOT_ARMED
+    assert rig.client.send_track_speeds(0.08, 0.08) is SubmitResult.REJECTED_NOT_ARMED
     assert rig.sim.track_speeds_m_per_s() == STOPPED and rig.sim.heartbeat_stops == 0
 
 

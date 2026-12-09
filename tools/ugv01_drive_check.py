@@ -68,7 +68,7 @@ from ugv_nav.ugv01.protocol import (
     CommandType,
     FeedbackRequest,
     SourceMode,
-    WheelSpeedCommand,
+    TrackSpeedCommand,
     encode_command,
     parse_feedback_line,
 )
@@ -171,7 +171,7 @@ class RecordingTransport:
         self._commanded = STOP
         self.step = "-"
         self.phase = "idle"
-        self.wheel_writes: list[tuple[float, WheelSpeedCommand]] = []
+        self.track_writes: list[tuple[float, TrackSpeedCommand]] = []
         """Every T:1 that reached the transport: (monotonic time just before the write, command)."""
         self.samples: list[Sample] = []
         """Every valid T:1001 read, in order."""
@@ -192,8 +192,8 @@ class RecordingTransport:
             raise
         message = json.loads(line)
         if message["T"] == CommandType.SPEED_CTRL:
-            self._commanded = WheelSpeedCommand(message["L"], message["R"])
-            self.wheel_writes.append((sent_s, self._commanded))
+            self._commanded = TrackSpeedCommand(message["L"], message["R"])
+            self.track_writes.append((sent_s, self._commanded))
             self._log(sent_s, "command")
 
     def read_line(self, timeout_s: float) -> bytes | None:
@@ -224,7 +224,7 @@ class RecordingTransport:
     def first_stop_write_since(self, t_s: float) -> float | None:
         """Time of the first STOP written at or after ``t_s``, or None."""
         return next(
-            (sent_s for sent_s, command in self.wheel_writes if sent_s >= t_s and command.is_stop),
+            (sent_s for sent_s, command in self.track_writes if sent_s >= t_s and command.is_stop),
             None,
         )
 
@@ -233,7 +233,7 @@ class RecordingTransport:
         return next(
             (
                 sent_s
-                for sent_s, command in self.wheel_writes
+                for sent_s, command in self.track_writes
                 if sent_s >= t_s and not command.is_stop
             ),
             None,
@@ -242,7 +242,7 @@ class RecordingTransport:
     def last_motion_write_s(self) -> float | None:
         """Time of the last non-zero T:1 written, or None."""
         return max(
-            (sent_s for sent_s, command in self.wheel_writes if not command.is_stop), default=None
+            (sent_s for sent_s, command in self.track_writes if not command.is_stop), default=None
         )
 
     def _record_feedback(self, message: BaseFeedback) -> None:
@@ -422,7 +422,7 @@ class DriveCheck:
             first_t1_s = self._recorder.first_motion_write_since(armed_s)
             if first_t1_s is not None and now_s >= first_t1_s + DRIVE_S:
                 return last_accepted_s
-            result = self._client.send_wheel_speeds(DRIVE_SPEED_M_PER_S, DRIVE_SPEED_M_PER_S)
+            result = self._client.send_track_speeds(DRIVE_SPEED_M_PER_S, DRIVE_SPEED_M_PER_S)
             if result is not SubmitResult.ACCEPTED:
                 raise DriveAborted(
                     f"drive command {result.value}: {self._client.status().stop_detail}"

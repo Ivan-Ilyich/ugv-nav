@@ -1,7 +1,7 @@
 [project]
 name = "ugv-nav"
 version = "0.1.0"
-description = "Bounded navigation for a Waveshare UGV01 in a small test area (room, then balcony), with one evaluated ML contribution."
+description = "Guarded driving and geometry-only navigation for a Waveshare UGV01 tracked robot."
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [

@@ -111,6 +111,7 @@ MacBook Pro M4 (48 GB); the Jetson is flashed from a ThinkPad P50 (Ubuntu).
 
 ## More
 
-[Log](docs/log.md), [hardware results](docs/hardware.md), [plan](docs/plan.md),
+[Architecture](docs/architecture.md), [setup](docs/setup.md), [results](docs/results.md),
+[code tour](docs/code-tour.md), [log](docs/log.md), [hardware results](docs/hardware.md), [plan](docs/plan.md),
 [code reuse](docs/reuse.md), [conventions](AGENTS.md), [decisions](CLAUDE.md).
 A personal project, developed with an AI coding assistant. MIT licence ([LICENSE](LICENSE)).

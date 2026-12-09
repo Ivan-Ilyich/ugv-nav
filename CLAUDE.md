@@ -1,6 +1,7 @@
 # UGV Nav — project notes for Claude
 
-Read this first. More detail: `README.md` (overview and status), `docs/hardware.md`
+Read this first. More detail: `README.md` (overview and status), `docs/architecture.md`,
+`docs/setup.md`, `docs/results.md`, `docs/code-tour.md`, `docs/hardware.md`
 (measurements), `docs/ugv01-protocol.md` (robot controller), `docs/plan.md` (later
 stages and future work), `docs/log.md` (history), `AGENTS.md` (coding rules).
 
@@ -152,7 +153,6 @@ Code clean-up left from the 14 November review, with no change in behaviour:
   the HTTP timeout range, `parents[3]` in `writer.py`).
 - Shorten the docstrings that carry history (`client.py`, `transport.py`, the drive
   check). Decide whether to keep `SerialTransport`.
-- `ruff format` with a set line length, in a commit of its own.
 - Tests still missing: STOP resent while feedback shows motion; a drive key with no
   link; the CSV's `send_failed` and `invalid_feedback` rows; that `run()` sets
   `minutes`.

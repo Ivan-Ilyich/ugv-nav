@@ -84,11 +84,6 @@ class MotionGuard:
         self._latest_now_s: float | None = None
 
     @property
-    def config(self) -> GuardConfig:
-        """The limits this guard enforces."""
-        return self._config
-
-    @property
     def armed(self) -> bool:
         """True while commands are accepted."""
         return self._armed

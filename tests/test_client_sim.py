@@ -368,7 +368,7 @@ def test_simulation_path_does_not_load_the_serial_driver() -> None:
 class IgnoresStop:
     """The simulated board, except that STOP never arrives, so feedback keeps showing motion."""
 
-    source_mode = "simulation"
+    source_mode: SourceMode = "simulation"
 
     def __init__(self, sim: SimulatedUGV01, clock: ManualClock) -> None:
         self.sim = sim

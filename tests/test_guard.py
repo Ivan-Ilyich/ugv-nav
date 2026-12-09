@@ -78,7 +78,9 @@ def test_stop_has_priority_and_requires_rearm_and_a_new_command() -> None:
         WheelSpeedCommand(0.0, -0.11),
     ],
 )
-def test_invalid_command_is_rejected_not_clamped_and_stops_the_previous_one(bad: WheelSpeedCommand) -> None:
+def test_invalid_command_is_rejected_not_clamped_and_stops_the_previous_one(
+    bad: WheelSpeedCommand,
+) -> None:
     guard = armed_guard()
     guard.submit(FORWARD, 0.0)
     assert guard.submit(bad, 0.1) is SubmitResult.REJECTED_INVALID

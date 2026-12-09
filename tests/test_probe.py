@@ -91,7 +91,9 @@ def test_probe_over_http_sends_only_stop_and_feedback_requests() -> None:
 
     log = probe.ProbeLog(start_s=time.monotonic())
     transport = HttpTransport("192.0.2.7", get=fake_get)
-    probe.run_probe(transport, listen_s=0.0, samples=3, interval_s=0.05, log=log, expect_boot_text=False)
+    probe.run_probe(
+        transport, listen_s=0.0, samples=3, interval_s=0.05, log=log, expect_boot_text=False
+    )
     assert sent[0] == sent[-1] == {"T": 1, "L": 0.0, "R": 0.0}
     assert {command["T"] for command in sent} <= {1, 126, 130, 139}
     assert all(command.get("L", 0.0) == 0.0 and command.get("R", 0.0) == 0.0 for command in sent)

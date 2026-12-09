@@ -19,7 +19,9 @@ BASE_REPLY = b'{"T":1001,"L":0,"R":0,"r":-1.06,"p":0.39,"y":"null","v":11.82}'
 class FakeBoard:
     """Records requested URLs and answers like the firmware's ``/js`` handler."""
 
-    def __init__(self, replies: dict[int, bytes] | None = None, error: Exception | None = None) -> None:
+    def __init__(
+        self, replies: dict[int, bytes] | None = None, error: Exception | None = None
+    ) -> None:
         self.replies = replies if replies is not None else {130: BASE_REPLY}
         self.error = error
         self.urls: list[str] = []
@@ -54,7 +56,8 @@ def test_empty_replies_queue_nothing(body: bytes) -> None:
 
 
 @pytest.mark.parametrize(
-    "error", [TimeoutError("timed out"), ConnectionRefusedError("refused"), http.client.BadStatusLine("x")]
+    "error",
+    [TimeoutError("timed out"), ConnectionRefusedError("refused"), http.client.BadStatusLine("x")],
 )
 def test_request_failures_raise_oserror_and_are_counted(error: Exception) -> None:
     transport = HttpTransport("192.0.2.7", get=FakeBoard(error=error).get)

@@ -165,7 +165,9 @@ class SimulatedUGV01:
 
     def _handle(self, line: bytes) -> None:
         try:
-            command, _ = json.JSONDecoder().raw_decode(line.decode("utf-8", errors="replace").lstrip())
+            command, _ = json.JSONDecoder().raw_decode(
+                line.decode("utf-8", errors="replace").lstrip()
+            )
         except (ValueError, RecursionError):
             return  # parse errors are dropped without echo or reply
         if self._echo:
@@ -187,12 +189,24 @@ class SimulatedUGV01:
         now_s = self._clock()
         self._last_motion_command_s = now_s
         self._heartbeat_latched = False
-        applied = abs(left) <= FIRMWARE_IGNORED_ABOVE_M_PER_S and abs(right) <= FIRMWARE_IGNORED_ABOVE_M_PER_S
+        applied = (
+            abs(left) <= FIRMWARE_IGNORED_ABOVE_M_PER_S
+            and abs(right) <= FIRMWARE_IGNORED_ABOVE_M_PER_S
+        )
         if applied:
             self._setpoints_m_per_s = (left, right)
         self.motion_log.append(SimMotionEvent(now_s, left, right, applied))
 
     def _base_feedback_line(self) -> bytes:
         left, right = self._setpoints_m_per_s
-        payload = {"T": 1001, "L": left, "R": right, "r": 0.0, "p": 0.0, "y": 0.0, "temp": 40.0, "v": 11.7}
+        payload = {
+            "T": 1001,
+            "L": left,
+            "R": right,
+            "r": 0.0,
+            "p": 0.0,
+            "y": 0.0,
+            "temp": 40.0,
+            "v": 11.7,
+        }
         return (json.dumps(payload, separators=(",", ":")) + "\r\n").encode("ascii")

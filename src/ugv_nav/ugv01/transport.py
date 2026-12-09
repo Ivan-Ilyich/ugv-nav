@@ -192,7 +192,9 @@ class HttpTransport:
 
     source_mode: Final = "hardware"
 
-    def __init__(self, host: str, *, timeout_s: float = DEFAULT_HTTP_TIMEOUT_S, get: HttpGet = _urllib_get) -> None:
+    def __init__(
+        self, host: str, *, timeout_s: float = DEFAULT_HTTP_TIMEOUT_S, get: HttpGet = _urllib_get
+    ) -> None:
         """``host`` is an address or name with an optional ``:port``, without scheme or path."""
         if not host or any(char in host for char in "/?#@ \t\r\n"):
             raise ValueError(f"host must be a bare address or name, got {host!r}")

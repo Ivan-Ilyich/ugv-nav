@@ -31,6 +31,7 @@ files = ["src", "tests", "tools/ugv01_probe.py", "tools/ugv01_drive_check.py"]
 
 [tool.ruff]
 target-version = "py312"
+line-length = 100
 
 [tool.ruff.lint]
 extend-select = ["I", "PYI", "EXE"]

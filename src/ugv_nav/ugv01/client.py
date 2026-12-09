@@ -104,7 +104,6 @@ class ClientStatus:
     stop_reason: StopReason | None
     stop_detail: str | None
     commanded: TrackSpeedCommand
-    lines_read: int
     invalid_feedback: int
     io_error: str | None
 
@@ -134,13 +133,12 @@ class UGV01Client:
         self._stop_written = False  # last track command that reached the transport was STOP
         self._stop_resend_until_s = 0.0
         self._commanded = STOP
-        self._lines_read = 0
         self._invalid_feedback = 0
         self._io_error: str | None = None
 
     def arm(self) -> bool:
         """Allow motion. Refused until fresh valid feedback shows the link is up."""
-        now_s = self._now()
+        now_s = self._now_or_fault()
         if now_s is None:
             return False
         self._refresh_link(now_s)
@@ -148,7 +146,7 @@ class UGV01Client:
 
     def send_track_speeds(self, left_m_per_s: float, right_m_per_s: float) -> SubmitResult:
         """Offer new track speeds (m/s). If accepted, ticks send them until the lease ends."""
-        now_s = self._now()
+        now_s = self._now_or_fault()
         if now_s is None:
             return SubmitResult.REJECTED_NOT_ARMED
         self._refresh_link(now_s)
@@ -156,7 +154,7 @@ class UGV01Client:
 
     def stop(self) -> None:
         """Disarm and write STOP immediately, bypassing the rate limit."""
-        now_s = self._now()
+        now_s = self._now_or_fault()
         if now_s is None:
             return  # an invalid reading has already disarmed and written STOP
         self._guard.stop(now_s)
@@ -165,7 +163,7 @@ class UGV01Client:
 
     def tick(self) -> ClientStatus:
         """Read feedback, update link health, and write the guard's output (rate-bounded)."""
-        now_s = self._now()
+        now_s = self._now_or_fault()
         if now_s is not None:
             self._read_available(now_s)
             self._refresh_link(now_s)
@@ -175,7 +173,7 @@ class UGV01Client:
 
     def status(self) -> ClientStatus:
         """Current link, guard and I/O state (at the latest valid clock reading)."""
-        self._now()
+        self._now_or_fault()
         return self._status_at(self._last_now_s)
 
     def close(self) -> None:
@@ -185,7 +183,7 @@ class UGV01Client:
         finally:
             self._transport.close()
 
-    def _now(self) -> float | None:
+    def _now_or_fault(self) -> float | None:
         """Read the clock once. An invalid reading latches a fault, writes STOP and returns None.
 
         The reading is otherwise ignored: no schedule, feedback or stop-tracking
@@ -213,7 +211,6 @@ class UGV01Client:
             stop_reason=self._guard.stop_reason,
             stop_detail=self._guard.detail,
             commanded=self._commanded,
-            lines_read=self._lines_read,
             invalid_feedback=self._invalid_feedback,
             io_error=self._io_error,
         )
@@ -227,7 +224,6 @@ class UGV01Client:
                 return
             if line is None:
                 return
-            self._lines_read += 1
             messages = parse_feedback_line(
                 line, received_monotonic_s=now_s, source=self._transport.source_mode
             )

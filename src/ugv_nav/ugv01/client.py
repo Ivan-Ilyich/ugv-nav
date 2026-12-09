@@ -73,10 +73,12 @@ class ClientConfig:
     lease_s: float = DEFAULT_LEASE_S
     send_period_s: float = DEFAULT_SEND_PERIOD_S
     link_timeout_s: float = DEFAULT_LINK_TIMEOUT_S
-    stop_resend_s: float = 1.0
-    max_lines_per_tick: int = 50
+    stop_resend_s: float = 1.0  # resend STOP this long, in case one request is lost
+    max_lines_per_tick: int = 50  # so a flood of board text cannot stall one tick
 
     def __post_init__(self) -> None:
+        # Faster than 50 Hz only loads the link; slower than 1 Hz leaves little margin before
+        # the board's 3 s heartbeat stops the tracks.
         if not 0.02 <= self.send_period_s <= 1.0:
             raise ValueError("send_period_s must be in [0.02, 1.0]")
         if not MIN_LINK_TIMEOUT_S <= self.link_timeout_s <= MAX_LINK_TIMEOUT_S:
@@ -85,6 +87,7 @@ class ClientConfig:
             )
         if self.link_timeout_s < 2 * self.send_period_s:
             raise ValueError("link_timeout_s must be at least 2 * send_period_s")
+        # Longer than 5 s adds nothing: the heartbeat has stopped the tracks after 3 s.
         if not 0.0 <= self.stop_resend_s <= 5.0:
             raise ValueError("stop_resend_s must be in [0, 5]")
         if self.max_lines_per_tick < 1:

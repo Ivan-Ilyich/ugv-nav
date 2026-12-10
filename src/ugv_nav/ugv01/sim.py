@@ -8,8 +8,7 @@ path (mainType 3):
 - echo of every parsed line before it is handled, on by default;
 - ``{"T":1}`` sets speeds only if L and R are both numbers; it then refreshes
   the heartbeat *before* the range check, and |L| or |R| > 2.0 m/s is ignored;
-- ``{"T":130}`` answers with one T:1001 line; ``{"T":143,"cmd":0/1}`` switches
-  the echo; other ``T`` codes do nothing;
+- ``{"T":130}`` answers with one T:1001 line; other ``T`` codes do nothing;
 - the heartbeat: after ``heartbeat_timeout_s`` with no T:1, setpoints go to zero
   once. Feedback requests do not refresh it.
 
@@ -91,7 +90,7 @@ class SimulatedUGV01:
         self._echo = echo
         self._setpoints_m_per_s = (0.0, 0.0)
         self._last_motion_command_s = clock()
-        self._heartbeat_latched = True  # nothing to stop at start
+        self._heartbeat_pending = False  # True from a T:1 until the heartbeat stops the tracks
         self._splitter = LineSplitter()
         self._outbox: deque[bytes] = deque()
         self._link_up = True
@@ -111,14 +110,14 @@ class SimulatedUGV01:
         self._check_io()
         check_frame(line)
         self.host_lines.append(line)
-        self._advance()
+        self._apply_heartbeat()
         if self._link_up:
             self._handle(line)
 
     def read_line(self, timeout_s: float) -> bytes | None:
         """Return the next board line, or None. Never waits: simulated time only moves via the clock."""
         self._check_io()
-        self._advance()
+        self._apply_heartbeat()
         return self._outbox.popleft() if self._outbox else None
 
     def close(self) -> None:
@@ -142,7 +141,7 @@ class SimulatedUGV01:
 
     def track_speeds_m_per_s(self) -> tuple[float, float]:
         """Current (left, right) track speeds in m/s after applying the heartbeat."""
-        self._advance()
+        self._apply_heartbeat()
         return self._setpoints_m_per_s
 
     # --- Board behaviour -----------------------------------------------------
@@ -156,11 +155,11 @@ class SimulatedUGV01:
     def _emit(self, raw: bytes) -> None:
         self._outbox.extend(self._splitter.feed(raw))
 
-    def _advance(self) -> None:
+    def _apply_heartbeat(self) -> None:
         elapsed_s = self._clock() - self._last_motion_command_s
-        if not self._heartbeat_latched and elapsed_s > self._heartbeat_timeout_s:
+        if self._heartbeat_pending and elapsed_s > self._heartbeat_timeout_s:
             self._setpoints_m_per_s = (0.0, 0.0)
-            self._heartbeat_latched = True
+            self._heartbeat_pending = False
             self.heartbeat_stops += 1
 
     def _handle(self, line: bytes) -> None:
@@ -179,8 +178,6 @@ class SimulatedUGV01:
             self._speed_ctrl(command)
         elif kind == 130:
             self._emit(self._base_feedback_line())
-        elif kind == 143:
-            self._echo = bool(command.get("cmd"))
 
     def _speed_ctrl(self, command: dict[str, object]) -> None:
         left, right = _number(command.get("L")), _number(command.get("R"))
@@ -188,7 +185,7 @@ class SimulatedUGV01:
             return  # no-op that also leaves the heartbeat alone
         now_s = self._clock()
         self._last_motion_command_s = now_s
-        self._heartbeat_latched = False
+        self._heartbeat_pending = True
         applied = (
             abs(left) <= FIRMWARE_IGNORED_ABOVE_M_PER_S
             and abs(right) <= FIRMWARE_IGNORED_ABOVE_M_PER_S

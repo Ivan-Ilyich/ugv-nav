@@ -88,7 +88,7 @@ Tests: `tests/test_teleop.py`.
 
 - **Time is passed in.** Nothing reads the clock directly except at the top
   (`main()`). This makes timing testable.
-- **Frozen dataclasses** for data (`WheelSpeedCommand`, `BaseFeedback`,
+- **Frozen dataclasses** for data (`TrackSpeedCommand`, `BaseFeedback`,
   `ClientConfig`). Limits are checked in `__post_init__`, so a bad config fails
   at start, not halfway through a drive.
 - **Reject, don't fix.** A bad command or reading is refused, not clamped or

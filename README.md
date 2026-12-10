@@ -91,7 +91,7 @@ weights and credentials stay out of git.
 A small tracked robot that drives itself to a goal in a measured, supervised area
 (first a room, then a balcony), avoids obstacles and no-go regions, and stops on
 command or when control or sensor input is lost. It uses geometry only (camera
-depth, wheel speeds, gyro): no machine learning. Driving to a goal is not built
+depth, track speeds, gyro): no machine learning. Driving to a goal is not built
 yet.
 
 ## Future work

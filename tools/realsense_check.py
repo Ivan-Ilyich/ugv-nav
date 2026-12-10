@@ -6,9 +6,11 @@ records them (librealsense >= 2.58 writes ROS 2 .db3 files) and reads the file
 back. Prints a JSON summary: device, streams, calibration, rates, gaps, timestamps,
 invalid depth, IMU sanity, opened device nodes, frames recorded versus delivered.
 
-Run on the Jetson in the venv that has pyrealsense2, with recordings outside Git:
+Run on the Jetson in the venv that has numpy and pyrealsense2 (a source build, see
+docs/setup.md), with recordings outside Git:
 
-    ~/ugv-nav/.venv/bin/python tools/realsense_check.py --seconds 10 \
+    cd ~/ugv-nav
+    PYTHONPATH=src .venv/bin/python tools/realsense_check.py --seconds 10 \
         --record ~/ugv-data/recordings/<session>.db3
 
 - Frames are identified by (frame number, timestamp): the depth stream restarts
@@ -37,6 +39,8 @@ from typing import Any
 
 import numpy as np
 import pyrealsense2 as rs
+
+from ugv_nav.sensors.frames import stamp_problem
 
 
 @dataclass
@@ -216,24 +220,30 @@ def _calibration(profile: rs.pipeline_profile, with_imu: bool) -> dict[str, Any]
     return calib
 
 
+def stream_config(width: int, height: int, fps: int, with_imu: bool) -> rs.config:
+    """Depth (Z16) and colour (RGB8) at the same size and rate, plus accel and gyro if wanted."""
+    config = rs.config()
+    config.enable_stream(rs.stream.depth, width, height, rs.format.z16, fps)
+    config.enable_stream(rs.stream.color, width, height, rs.format.rgb8, fps)
+    if with_imu:
+        config.enable_stream(rs.stream.accel)
+        config.enable_stream(rs.stream.gyro)
+    return config
+
+
 def capture(
     seconds: float, width: int, height: int, fps: int, recording: Path | None
 ) -> tuple[dict[str, Any], dict[str, StreamLog], dict[str, float]]:
     """Stream (and optionally record) for `seconds`; return run info and logs."""
-    config = rs.config()
-    config.enable_stream(rs.stream.depth, width, height, rs.format.z16, fps)
-    config.enable_stream(rs.stream.color, width, height, rs.format.rgb8, fps)
     with_imu = imu_available()
-    if with_imu:
-        config.enable_stream(rs.stream.accel)
-        config.enable_stream(rs.stream.gyro)
+    config = stream_config(width, height, fps, with_imu)
     if recording is not None:
         recording.parent.mkdir(parents=True, exist_ok=True)
         config.enable_record_to_file(str(recording))
 
     logs: dict[str, StreamLog] = {}
     start = time.monotonic()
-    start_wall_ms = time.time() * 1000.0 - 50.0  # 50 ms margin for clock mapping
+    start_wall_ms = time.time() * 1000.0
 
     def record(frame: rs.frame) -> None:
         name = frame.get_profile().stream_name()
@@ -248,12 +258,11 @@ def capture(
         domain = frame.get_frame_timestamp_domain()
         log.domains.add(_enum_name(domain))
         if domain == rs.timestamp_domain.global_time:
-            if ts < start_wall_ms:
+            problem = stamp_problem(ts, start_wall_ms, time.time() * 1000.0)
+            if problem == "stale_at_start":
                 log.stale_at_start += 1
                 return
-            # Genuine samples are at most ~20 ms ahead of arrival (clock-mapping
-            # error); some start-up IMU samples have been stamped far ahead.
-            if ts > time.time() * 1000.0 + 1000.0:
+            if problem == "future_stamped":
                 log.future_stamped += 1
                 return
         if log.first_arrival_s is None:

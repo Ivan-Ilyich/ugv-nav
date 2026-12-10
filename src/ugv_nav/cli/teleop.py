@@ -46,7 +46,7 @@ from ugv_nav.recording.writer import (
     LinkRecorder,
     new_session_dir,
 )
-from ugv_nav.ugv01.client import ClientConfig, ClientStatus, UGV01Client
+from ugv_nav.ugv01.client import ClientConfig, ClientStatus, UGV01Client, stop_and_resend
 from ugv_nav.ugv01.protocol import DEFAULT_SPEED_CAP_M_PER_S
 from ugv_nav.ugv01.transport import HttpTransport
 
@@ -292,16 +292,10 @@ class Teleop:
 
     def _final_stop(self) -> None:
         """Write STOP and keep ticking for ``FINAL_STOP_S`` so it is resent. Another Ctrl+C restarts it."""
-        while True:
-            try:
-                self._stop()
-                end_s = self._clock() + FINAL_STOP_S
-                while self._clock() < end_s:
-                    self._sleep(TICK_S)
-                    self._client.tick()
-                return
-            except KeyboardInterrupt:
-                continue
+        self._target = None
+        stop_and_resend(
+            self._client, FINAL_STOP_S, sleep=self._sleep, clock=self._clock, tick_s=TICK_S
+        )
 
 
 def _raise_interrupt(signum: int, frame: FrameType | None) -> None:

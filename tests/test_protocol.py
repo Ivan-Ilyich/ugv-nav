@@ -15,7 +15,7 @@ from ugv_nav.ugv01.protocol import (
     ImuFeedback,
     LineSplitter,
     SpeedRateReport,
-    WheelSpeedCommand,
+    TrackSpeedCommand,
     check_frame,
     encode_command,
     parse_feedback_line,
@@ -36,16 +36,16 @@ def parse(line: bytes | str) -> list[BaseFeedback | ImuFeedback | SpeedRateRepor
     ("command", "expected"),
     [
         (STOP, b'{"T":1,"L":0.0,"R":0.0}\n'),  # the spec's normal stop, byte for byte
-        (WheelSpeedCommand(0.1, 0.1), b'{"T":1,"L":0.1,"R":0.1}\n'),
-        (WheelSpeedCommand(-0.05, 0.1), b'{"T":1,"L":-0.05,"R":0.1}\n'),
-        (WheelSpeedCommand(0, -0.0), b'{"T":1,"L":0.0,"R":0.0}\n'),  # ints and -0.0 normalised
+        (TrackSpeedCommand(0.1, 0.1), b'{"T":1,"L":0.1,"R":0.1}\n'),
+        (TrackSpeedCommand(-0.05, 0.1), b'{"T":1,"L":-0.05,"R":0.1}\n'),
+        (TrackSpeedCommand(0, -0.0), b'{"T":1,"L":0.0,"R":0.0}\n'),  # ints and -0.0 normalised
         (FeedbackRequest.BASE, b'{"T":130}\n'),
         (FeedbackRequest.IMU, b'{"T":126}\n'),
         (FeedbackRequest.SPEED_RATE, b'{"T":139}\n'),
     ],
 )
 def test_encoding_is_one_exact_json_line(
-    command: WheelSpeedCommand | FeedbackRequest, expected: bytes
+    command: TrackSpeedCommand | FeedbackRequest, expected: bytes
 ) -> None:
     assert encode_command(command) == expected
 
@@ -67,13 +67,13 @@ def test_encoding_is_one_exact_json_line(
 )
 def test_encoder_rejects_non_finite_non_numeric_and_over_cap(left: object, right: object) -> None:
     with pytest.raises(CommandRejected):
-        encode_command(WheelSpeedCommand(left, right))  # type: ignore[arg-type]
+        encode_command(TrackSpeedCommand(left, right))  # type: ignore[arg-type]
 
 
 def test_speed_cap_is_inclusive_and_configurable() -> None:
-    assert encode_command(WheelSpeedCommand(0.1, -0.1)) == b'{"T":1,"L":0.1,"R":-0.1}\n'
+    assert encode_command(TrackSpeedCommand(0.1, -0.1)) == b'{"T":1,"L":0.1,"R":-0.1}\n'
     assert (
-        encode_command(WheelSpeedCommand(0.3, 0.0), speed_cap_m_per_s=0.3)
+        encode_command(TrackSpeedCommand(0.3, 0.0), speed_cap_m_per_s=0.3)
         == b'{"T":1,"L":0.3,"R":0.0}\n'
     )
 

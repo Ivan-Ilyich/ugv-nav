@@ -47,7 +47,7 @@ from .protocol import (
     BaseFeedback,
     FeedbackRequest,
     SourceMode,
-    WheelSpeedCommand,
+    TrackSpeedCommand,
     encode_command,
     parse_feedback_line,
 )
@@ -73,10 +73,12 @@ class ClientConfig:
     lease_s: float = DEFAULT_LEASE_S
     send_period_s: float = DEFAULT_SEND_PERIOD_S
     link_timeout_s: float = DEFAULT_LINK_TIMEOUT_S
-    stop_resend_s: float = 1.0
-    max_lines_per_tick: int = 50
+    stop_resend_s: float = 1.0  # resend STOP this long, in case one request is lost
+    max_lines_per_tick: int = 50  # so a flood of board text cannot stall one tick
 
     def __post_init__(self) -> None:
+        # Faster than 50 Hz only loads the link; slower than 1 Hz leaves little margin before
+        # the board's 3 s heartbeat stops the tracks.
         if not 0.02 <= self.send_period_s <= 1.0:
             raise ValueError("send_period_s must be in [0.02, 1.0]")
         if not MIN_LINK_TIMEOUT_S <= self.link_timeout_s <= MAX_LINK_TIMEOUT_S:
@@ -85,6 +87,7 @@ class ClientConfig:
             )
         if self.link_timeout_s < 2 * self.send_period_s:
             raise ValueError("link_timeout_s must be at least 2 * send_period_s")
+        # Longer than 5 s adds nothing: the heartbeat has stopped the tracks after 3 s.
         if not 0.0 <= self.stop_resend_s <= 5.0:
             raise ValueError("stop_resend_s must be in [0, 5]")
         if self.max_lines_per_tick < 1:
@@ -103,8 +106,7 @@ class ClientStatus:
     armed: bool
     stop_reason: StopReason | None
     stop_detail: str | None
-    commanded: WheelSpeedCommand
-    lines_read: int
+    commanded: TrackSpeedCommand
     invalid_feedback: int
     io_error: str | None
 
@@ -131,41 +133,40 @@ class UGV01Client:
         self._last_now_s: float | None = None  # latest valid clock reading
         self._last_feedback: BaseFeedback | None = None
         self._next_send_s: float | None = None
-        self._stop_written = False  # last wheel command that reached the transport was STOP
+        self._stop_written = False  # last track command that reached the transport was STOP
         self._stop_resend_until_s = 0.0
         self._commanded = STOP
-        self._lines_read = 0
         self._invalid_feedback = 0
         self._io_error: str | None = None
 
     def arm(self) -> bool:
         """Allow motion. Refused until fresh valid feedback shows the link is up."""
-        now_s = self._now()
+        now_s = self._now_or_fault()
         if now_s is None:
             return False
         self._refresh_link(now_s)
         return self._guard.arm(now_s)
 
-    def send_wheel_speeds(self, left_m_per_s: float, right_m_per_s: float) -> SubmitResult:
+    def send_track_speeds(self, left_m_per_s: float, right_m_per_s: float) -> SubmitResult:
         """Offer new track speeds (m/s). If accepted, ticks send them until the lease ends."""
-        now_s = self._now()
+        now_s = self._now_or_fault()
         if now_s is None:
             return SubmitResult.REJECTED_NOT_ARMED
         self._refresh_link(now_s)
-        return self._guard.submit(WheelSpeedCommand(left_m_per_s, right_m_per_s), now_s)
+        return self._guard.submit(TrackSpeedCommand(left_m_per_s, right_m_per_s), now_s)
 
     def stop(self) -> None:
         """Disarm and write STOP immediately, bypassing the rate limit."""
-        now_s = self._now()
+        now_s = self._now_or_fault()
         if now_s is None:
             return  # an invalid reading has already disarmed and written STOP
         self._guard.stop(now_s)
         self._commanded = STOP
-        self._write_wheels(STOP, now_s, new_stop=True)
+        self._write_tracks(STOP, now_s, new_stop=True)
 
     def tick(self) -> ClientStatus:
         """Read feedback, update link health, and write the guard's output (rate-bounded)."""
-        now_s = self._now()
+        now_s = self._now_or_fault()
         if now_s is not None:
             self._read_available(now_s)
             self._refresh_link(now_s)
@@ -175,7 +176,7 @@ class UGV01Client:
 
     def status(self) -> ClientStatus:
         """Current link, guard and I/O state (at the latest valid clock reading)."""
-        self._now()
+        self._now_or_fault()
         return self._status_at(self._last_now_s)
 
     def close(self) -> None:
@@ -185,7 +186,7 @@ class UGV01Client:
         finally:
             self._transport.close()
 
-    def _now(self) -> float | None:
+    def _now_or_fault(self) -> float | None:
         """Read the clock once. An invalid reading latches a fault, writes STOP and returns None.
 
         The reading is otherwise ignored: no schedule, feedback or stop-tracking
@@ -213,7 +214,6 @@ class UGV01Client:
             stop_reason=self._guard.stop_reason,
             stop_detail=self._guard.detail,
             commanded=self._commanded,
-            lines_read=self._lines_read,
             invalid_feedback=self._invalid_feedback,
             io_error=self._io_error,
         )
@@ -227,7 +227,6 @@ class UGV01Client:
                 return
             if line is None:
                 return
-            self._lines_read += 1
             messages = parse_feedback_line(
                 line, received_monotonic_s=now_s, source=self._transport.source_mode
             )
@@ -259,15 +258,15 @@ class UGV01Client:
     def _record_io_error(self, error: OSError) -> None:
         self._io_error = f"{type(error).__name__}: {error}"
 
-    def _send(self, output: WheelSpeedCommand, now_s: float) -> None:
+    def _send(self, output: TrackSpeedCommand, now_s: float) -> None:
         due = self._next_send_s is None or now_s >= self._next_send_s
         if output.is_stop:
             if not self._stop_written:
-                self._write_wheels(STOP, now_s, new_stop=True)
+                self._write_tracks(STOP, now_s, new_stop=True)
             elif due and self._stop_needs_resend(now_s):
-                self._write_wheels(STOP, now_s, new_stop=False)
+                self._write_tracks(STOP, now_s, new_stop=False)
         elif due:
-            self._write_wheels(output, now_s, new_stop=False)
+            self._write_tracks(output, now_s, new_stop=False)
         if due:
             self._write(encode_command(FeedbackRequest.BASE))
             self._next_send_s = now_s + self._config.send_period_s
@@ -278,7 +277,7 @@ class UGV01Client:
         feedback = self._last_feedback
         return feedback is not None and self._feedback_fresh(now_s) and not feedback.stationary
 
-    def _write_wheels(self, command: WheelSpeedCommand, now_s: float, *, new_stop: bool) -> None:
+    def _write_tracks(self, command: TrackSpeedCommand, now_s: float, *, new_stop: bool) -> None:
         line = encode_command(command, speed_cap_m_per_s=self._config.speed_cap_m_per_s)
         if not self._write(line):
             self._stop_written = False  # a failed request may still have reached the board

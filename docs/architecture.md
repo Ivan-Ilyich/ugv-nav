@@ -35,7 +35,7 @@ Time is passed in from outside, so tests can control the clock and never sleep.
 
 1. The operator holds `w`. `Teleop.step()` reads the key every 10 ms.
 2. It calls `client.arm()`, which only succeeds if fresh feedback shows the link
-   is up, then `client.send_wheel_speeds(0.05, 0.05)`.
+   is up, then `client.send_track_speeds(0.05, 0.05)`.
 3. The client hands the command to `MotionGuard.submit()`. The guard checks the
    speed cap (0.10 m/s) and holds the command for 0.5 s (its lease).
 4. On each `client.tick()`, the client asks the guard for its output and sends

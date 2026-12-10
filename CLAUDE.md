@@ -137,11 +137,10 @@ After that:
 ## After the teleop drive
 
 Code clean-up left from the 14 November review, with no change in behaviour (unused
-code, names, limit reasons and missing tests done 9 December; drive check 10 December):
+code, names, limit reasons and missing tests done 9 December; drive check and camera tools 10 December):
 
-- Camera tools: split `capture` and `soak`, share the stale-sample filter, test the
-  frame-gap counting, declare numpy and pyrealsense2, and start `tegrastats` inside
-  the `try`.
+- Camera tools (refactored 10 December, not yet run on the camera): run
+  `realsense_check.py` and a short soak once to confirm they still work.
 - Mount scripts: read the sizes from `mount.py`, make `checks()` assert, and drop or
   document `render.py`.
 - Decide whether to keep `SerialTransport`.

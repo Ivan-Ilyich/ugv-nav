@@ -80,8 +80,9 @@ GitHub runs the same four checks on every push.
 - `tools/ugv01_drive_check.py`: the three timed stops, each after a typed
   confirmation.
 - `tools/realsense_check.py`, `tools/jetson_soak.py`: camera check and streaming
-  test. Bench scripts for the Jetson: no tests and no type check. The same goes
-  for the mount scripts in `hardware/`.
+  test. Bench scripts for the Jetson; their frame checks
+  (`src/ugv_nav/sensors/frames.py`) are tested, the camera code itself is not.
+  The mount scripts in `hardware/` have no tests.
 
 Plain Python, no ROS; the planned modules are in [CLAUDE.md](CLAUDE.md). Raw data,
 weights and credentials stay out of git.

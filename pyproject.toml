@@ -9,6 +9,14 @@ dependencies = [
     "pyserial>=3.5,<4",
 ]
 
+[project.optional-dependencies]
+# Only for the camera tools on the Jetson. pyrealsense2 there is a source build of
+# librealsense 2.58.1 with the RSUSB backend (docs/setup.md), not this PyPI package.
+camera = [
+    "numpy>=2",
+    "pyrealsense2>=2.58",
+]
+
 [dependency-groups]
 dev = [
     "mypy>=1.15",

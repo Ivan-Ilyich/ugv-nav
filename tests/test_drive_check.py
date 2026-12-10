@@ -17,12 +17,12 @@ import subprocess
 import sys
 import urllib.parse
 from collections.abc import Callable
-from datetime import UTC, datetime
 from pathlib import Path
 from types import ModuleType
 
 import pytest
 
+from ugv_nav.recording.writer import CSV_FIELDS, RECORDINGS_DIR, LinkRecorder
 from ugv_nav.ugv01.client import UGV01Client
 from ugv_nav.ugv01.protocol import (
     FIRMWARE_HEARTBEAT_TIMEOUT_S,
@@ -65,6 +65,7 @@ class Rig:
         answers: tuple[str, ...] = ALL_CONFIRMED,
         *,
         heartbeat_timeout_s: float = FIRMWARE_HEARTBEAT_TIMEOUT_S,
+        speed_m_per_s: float = drive.DEFAULT_DRIVE_SPEED_M_PER_S,
     ) -> None:
         self.clock = ManualClock(100.0)
         self.sim = SimulatedUGV01(self.clock, heartbeat_timeout_s=heartbeat_timeout_s, echo=False)
@@ -79,15 +80,16 @@ class Rig:
         self.before_request: Callable[[bytes], None] | None = None
         self.reply_filter: Callable[[bytes], bytes] | None = None
         self.requests: list[tuple[float, bytes]] = []
-        self.csv = io.StringIO()
-        self.recorder = drive.RecordingTransport(
-            HttpTransport("192.0.2.7", get=self.get), self.csv, self.clock
-        )
+        self.link_csv = io.StringIO()
+        self.phases_csv = io.StringIO()
+        link = LinkRecorder(HttpTransport("192.0.2.7", get=self.get), self.link_csv, self.clock)
+        self.recorder = drive.RecordingTransport(link, self.phases_csv, self.clock)
         self.client = UGV01Client(self.recorder, drive.CLIENT_CONFIG, clock=self.clock)
         self.check = drive.DriveCheck(
             self.client,
             self.recorder,
             read_typed=self.read_typed,
+            speed_m_per_s=speed_m_per_s,
             sleep=self.sleep,
             clock=self.clock,
         )
@@ -161,7 +163,8 @@ def test_full_run_passes_and_every_step_measures_a_stop() -> None:
     assert [result.step for result in rig.check.results] == ["a", "b", "c"]
     assert all(result.problem is None for result in rig.check.results)
     assert all(
-        result.peak_left_m_per_s == drive.DRIVE_SPEED_M_PER_S for result in rig.check.results
+        result.peak_left_m_per_s == drive.DEFAULT_DRIVE_SPEED_M_PER_S
+        for result in rig.check.results
     )
     assert rig.sim.track_speeds_m_per_s() == STOPPED
     assert rig.track_lines_since(0)[-1] == STOP_LINE
@@ -464,24 +467,22 @@ def speeds_on_the_wire(rig: Rig) -> set[tuple[float, float]]:
 def test_only_stop_and_the_drive_speed_ever_reach_the_wire() -> None:
     rig = Rig()
     assert rig.run()
-    speed = drive.DRIVE_SPEED_M_PER_S
+    speed = drive.DEFAULT_DRIVE_SPEED_M_PER_S
     assert speeds_on_the_wire(rig) == {STOPPED, (speed, speed)}
 
 
-def test_a_drive_speed_at_the_cap_is_allowed(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_drive_speed_at_the_cap_is_allowed() -> None:
     cap = drive.CLIENT_CONFIG.speed_cap_m_per_s
-    monkeypatch.setattr(drive, "DRIVE_SPEED_M_PER_S", cap)  # the planned next run
-    rig = Rig()
+    rig = Rig(speed_m_per_s=cap)  # the planned next run
     assert rig.run()
     assert speeds_on_the_wire(rig) == {STOPPED, (cap, cap)}
 
 
 @pytest.mark.parametrize("speed_m_per_s", [0.11, 0.5, float("nan")])
 def test_a_drive_speed_over_the_cap_is_refused_and_never_reaches_the_wire(
-    monkeypatch: pytest.MonkeyPatch, speed_m_per_s: float
+    speed_m_per_s: float,
 ) -> None:
-    monkeypatch.setattr(drive, "DRIVE_SPEED_M_PER_S", speed_m_per_s)
-    rig = Rig()
+    rig = Rig(speed_m_per_s=speed_m_per_s)
     assert not rig.run()
     assert rig.check.results == []
     assert speeds_on_the_wire(rig) == {STOPPED}
@@ -490,8 +491,20 @@ def test_a_drive_speed_over_the_cap_is_refused_and_never_reaches_the_wire(
 # --- Polling and the CSV ---------------------------------------------------------
 
 
-def rows(rig: Rig) -> list[dict[str, str]]:
-    return list(csv.DictReader(io.StringIO(rig.csv.getvalue())))
+def link_rows(rig: Rig) -> list[dict[str, str]]:
+    return list(csv.DictReader(io.StringIO(rig.link_csv.getvalue())))
+
+
+def phase_rows(rig: Rig) -> list[dict[str, str]]:
+    return list(csv.DictReader(io.StringIO(rig.phases_csv.getvalue())))
+
+
+def phase_window(rig: Rig, step: str, phase: str) -> tuple[float, float]:
+    """Start and end time of one phase, from phases.csv."""
+    for row, after in itertools.pairwise(phase_rows(rig)):
+        if (row["step"], row["phase"]) == (step, phase):
+            return float(row["t_monotonic_s"]), float(after["t_monotonic_s"])
+    raise AssertionError(f"no phase {phase} in step {step}")
 
 
 def test_polls_run_at_about_10_hz_from_start_to_finish() -> None:
@@ -503,14 +516,26 @@ def test_polls_run_at_about_10_hz_from_start_to_finish() -> None:
     assert max(gaps) <= 0.15
 
 
-def test_csv_logs_commands_and_measurements_in_time_order() -> None:
+def test_link_csv_logs_commands_and_measurements_in_time_order() -> None:
     rig = Rig()
     rig.run()
-    logged = rows(rig)
-    assert tuple(logged[0]) == drive.CSV_FIELDS
+    logged = link_rows(rig)
+    assert tuple(logged[0]) == CSV_FIELDS
     times = [float(row["t_monotonic_s"]) for row in logged]
     assert times == sorted(times)
-    assert {row["phase"] for row in logged} >= {
+    start_s, end_s = phase_window(rig, "a", "drive")
+    in_drive = [row for row in logged if start_s <= float(row["t_monotonic_s"]) < end_s]
+    assert {"sent", "feedback"} <= {row["event"] for row in in_drive}
+    assert "0.05" in {row["left_m_per_s"] for row in in_drive if row["event"] == "feedback"}
+
+
+def test_phases_csv_names_every_phase_in_time_order() -> None:
+    rig = Rig()
+    rig.run()
+    rows = phase_rows(rig)
+    times = [float(row["t_monotonic_s"]) for row in rows]
+    assert times == sorted(times)
+    assert {row["phase"] for row in rows} >= {
         "idle",
         "drive",
         "observe",
@@ -518,27 +543,19 @@ def test_csv_logs_commands_and_measurements_in_time_order() -> None:
         "silent",
         "final_stop",
     }
-    moving = [
-        row
-        for row in logged
-        if row["event"] == "feedback" and row["phase"] == "drive" and row["step"] == "a"
-    ]
-    assert (
-        moving
-        and moving[-1]["commanded_left_m_per_s"] == "0.05"
-        and moving[-1]["measured_left_m_per_s"] == "0.05"
-    )
 
 
-def test_csv_shows_the_board_still_holding_the_last_command_during_the_silence() -> None:
+def test_link_csv_shows_the_tracks_running_on_and_stopping_during_the_silence() -> None:
     rig = Rig()
     rig.run()
-    silent = [row for row in rows(rig) if row["phase"] == "silent" and row["event"] == "feedback"]
-    assert {row["commanded_left_m_per_s"] for row in silent} == {"0.05"}
-    assert {row["measured_left_m_per_s"] for row in silent} == {"0.05", "0.0"}
+    start_s, end_s = phase_window(rig, "c", "silent")
+    silent = [row for row in link_rows(rig) if start_s <= float(row["t_monotonic_s"]) < end_s]
+    track_commands = [row for row in silent if row["event"] == "sent" and row["left_m_per_s"]]
+    assert track_commands == []  # only feedback requests go out
+    assert {row["left_m_per_s"] for row in silent if row["event"] == "feedback"} == {"0.05", "0.0"}
 
 
-def test_csv_records_failed_writes() -> None:
+def test_link_csv_records_failed_writes() -> None:
     rig = Rig(("go a",))
 
     def fail_one_poll(line: bytes) -> None:
@@ -547,12 +564,12 @@ def test_csv_records_failed_writes() -> None:
 
     rig.before_request = fail_one_poll
     rig.run()
-    assert "write_failed" in {row["event"] for row in rows(rig)}
+    assert "send_failed" in {row["event"] for row in link_rows(rig)}
 
 
-def test_default_recording_path_is_gitignored() -> None:
-    path = drive.new_csv_path(drive.RECORDINGS_DIR, datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC))
-    assert path == REPO / "recordings" / "ugv01_drive_check_20260102T030405Z.csv"
+def test_default_recording_folder_is_gitignored() -> None:
+    assert RECORDINGS_DIR == REPO / "recordings"
+    path = RECORDINGS_DIR / "drive_check_20260102T030405Z" / "link.csv"
     assert (
         subprocess.run(["git", "check-ignore", "-q", str(path)], cwd=REPO, check=False).returncode
         == 0

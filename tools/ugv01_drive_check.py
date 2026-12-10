@@ -1,45 +1,36 @@
 #!/usr/bin/env python3
-"""FIRST GUARDED DRIVE of the UGV01 over Wi-Fi: three timed stops. THIS MOVES THE MOTORS.
+"""Guarded drive check of the UGV01 over Wi-Fi: three timed stops. THIS MOVES THE MOTORS.
 
-After a typed confirmation, each step drives both tracks forward at 0.05 m/s for
-1.0 s through ``UGV01Client`` (cap 0.10 m/s, 0.5 s lease), then ends the motion a
-different way. The printed time starts at the "stop event":
+After a typed confirmation, each step drives both tracks forward at 0.05 m/s
+(``--speed``) for 1.0 s through ``UGV01Client``, then ends the motion a different
+way. The printed time starts at the "stop event":
 
-  step  how the motion ends                            stop event
-  a     the tool calls ``client.stop()``               first STOP written
-  b     the tool stops submitting but keeps ticking;   first STOP written (by the
-        the client stops the tracks at lease expiry    client, at lease expiry)
-  c     the tool stops ticking: no STOP is sent, so    last T:1 written (the expiry
-        only the firmware heartbeat can stop them      cannot be seen from here)
+  step  how the motion ends                               stop event
+  a     the tool calls ``client.stop()``                  first STOP written
+  b     the tool stops sending; the lease runs out and    first STOP written
+        the client stops the tracks
+  c     the tool goes silent: no STOP is sent, so only    last T:1 written
+        the board's 3 s heartbeat can stop the tracks
 
-"Stopped" means the start of the final run of at least ``STILL_SAMPLES`` polls with
-|L| and |R| below 0.005 m/s, worked out after the window ends. A single low reading
-proves nothing: feedback moves in steps (about 0.025 m/s with no T:1 going out), so it
-can read zero while the tracks creep. Times are good to about one poll (0.1 s).
+"Stopped" means the start of the last run of at least ``STILL_SAMPLES`` readings
+with both tracks below 0.005 m/s. One low reading is not enough: the readings move
+in steps of about 0.025 m/s. Times are good to about one poll (0.1 s).
 
-T:130 is polled at about 10 Hz from start to finish. Every T:1 written and T:1001
-read goes to a CSV in the gitignored ``recordings/``, flushed as it happens.
-``commanded`` is the last T:1 that reached the board, so it stays non-zero during
-step c's silence.
+Step c sends only feedback requests (T:130) during the silence; they cannot move
+the robot or refresh the heartbeat. ``HEARTBEAT_WATCH_S`` after the last T:1 the
+tool sends STOP whatever happened.
 
-Step c cannot use ``tick()``, which would write STOP when the lease ends, so
-``RecordingTransport.poll`` sends T:130 directly. That cannot move the robot and
-does not refresh the heartbeat. Step c is bounded: ``HEARTBEAT_WATCH_S`` after the
-last T:1 the tool sends STOP whatever happened, and reports a heartbeat failure if
-the tracks had not stopped.
+Ctrl+C, SIGTERM or an SSH hang-up writes STOP and resends it for ``FINAL_STOP_S``.
+The tool needs a terminal for that: use ``ssh jetson`` or ``ssh -t``.
 
-Ctrl+C (also SIGTERM or an SSH hang-up) writes STOP and keeps resending it for
-``FINAL_STOP_S``. It only reaches this process from a terminal, so the tool refuses
-to start without one: use ``ssh jetson`` or ``ssh -t``. While Wi-Fi is down no STOP
-can arrive, and only the heartbeat or the power switch can stop the tracks.
+Each run writes ``recordings/drive_check_<UTC>/link.csv`` (every line sent and
+every feedback read) and ``phases.csv`` (when each step and phase began).
 
     cd ~/ugv-nav
     PYTHONPATH=src .venv/bin/python tools/ugv01_drive_check.py --http <board address>
 
-``--steps c`` runs only the named steps, each with its typed confirmation.
-
-Exit status: 0 if every selected step ran clean and the final stop was confirmed by
-fresh feedback, 2 otherwise.
+``--steps c`` runs only the named steps. Exit status 0 if every step ran clean and
+the final stop was confirmed by fresh feedback, 2 otherwise.
 """
 
 from __future__ import annotations
@@ -58,12 +49,13 @@ from pathlib import Path
 from types import FrameType
 from typing import Final, TextIO
 
-from ugv_nav.ugv01.client import ClientConfig, ClientStatus, UGV01Client
+from ugv_nav.cli.teleop import speed_arg
+from ugv_nav.recording.writer import LINK_CSV_NAME, RECORDINGS_DIR, LinkRecorder, new_session_dir
+from ugv_nav.ugv01.client import ClientConfig, ClientStatus, UGV01Client, stop_and_resend
 from ugv_nav.ugv01.guard import DEFAULT_LEASE_S, StopReason, SubmitResult
 from ugv_nav.ugv01.protocol import (
     DEFAULT_SPEED_CAP_M_PER_S,
     FIRMWARE_HEARTBEAT_TIMEOUT_S,
-    STOP,
     BaseFeedback,
     CommandType,
     FeedbackRequest,
@@ -72,12 +64,12 @@ from ugv_nav.ugv01.protocol import (
     encode_command,
     parse_feedback_line,
 )
-from ugv_nav.ugv01.transport import HttpTransport, Transport
+from ugv_nav.ugv01.transport import HttpTransport
 
 CLIENT_CONFIG: Final = ClientConfig(
     speed_cap_m_per_s=DEFAULT_SPEED_CAP_M_PER_S, lease_s=DEFAULT_LEASE_S
 )
-DRIVE_SPEED_M_PER_S: Final = 0.05
+DEFAULT_DRIVE_SPEED_M_PER_S: Final = 0.05
 DRIVE_S: Final = 1.0
 
 STILL_BELOW_M_PER_S: Final = 0.005
@@ -104,17 +96,8 @@ FINAL_STOP_S: Final = 1.5
 """How long the exit path keeps ticking, so a STOP lost to a Wi-Fi hiccup is resent."""
 
 POLL_LINE: Final = encode_command(FeedbackRequest.BASE)
-RECORDINGS_DIR: Final = Path(__file__).resolve().parents[1] / "recordings"
-CSV_FIELDS: Final = (
-    "t_monotonic_s",
-    "step",
-    "phase",
-    "event",
-    "commanded_left_m_per_s",
-    "commanded_right_m_per_s",
-    "measured_left_m_per_s",
-    "measured_right_m_per_s",
-)
+PHASES_CSV_NAME: Final = "phases.csv"
+PHASE_FIELDS: Final = ("t_monotonic_s", "step", "phase")
 
 
 class DriveAborted(Exception):
@@ -156,26 +139,48 @@ def time_to_still_s(samples: Sequence[Sample], stop_event_s: float) -> float | N
 
 
 class RecordingTransport:
-    """Passes the client's traffic to the real transport and logs what crossed the link.
+    """Wraps a ``LinkRecorder`` (which writes link.csv) and keeps what the steps measure.
 
-    The only line it originates is T:130 (``poll``), so the motors stay behind
-    the client's guard. Logging here rather than in the step code means the CSV
-    shows what was on the wire, whoever wrote it.
+    It also writes phases.csv: one row each time the step or phase changes, so the
+    link.csv rows can be matched to the steps. The only line it originates is T:130
+    (``poll``), so the motors stay behind the client's guard.
     """
 
-    def __init__(self, inner: Transport, csv_file: TextIO, clock: Callable[[], float]) -> None:
+    def __init__(
+        self, inner: LinkRecorder, phases_file: TextIO, clock: Callable[[], float]
+    ) -> None:
         self._inner = inner
-        self._file = csv_file
-        self._writer = csv.writer(csv_file)
+        self._phases_file = phases_file
+        self._phases = csv.writer(phases_file)
         self._clock = clock
-        self._commanded = STOP
-        self.step = "-"
-        self.phase = "idle"
+        self._step = "-"
+        self._phase = "idle"
         self.track_writes: list[tuple[float, TrackSpeedCommand]] = []
         """Every T:1 that reached the transport: (monotonic time just before the write, command)."""
         self.samples: list[Sample] = []
         """Every valid T:1001 read, in order."""
-        self._writer.writerow(CSV_FIELDS)
+        self._phases.writerow(PHASE_FIELDS)
+        self._log_phase()
+
+    @property
+    def step(self) -> str:
+        """The step running now (a, b or c), or "-" before the first."""
+        return self._step
+
+    @step.setter
+    def step(self, step: str) -> None:
+        self._step = step
+        self._log_phase()
+
+    @property
+    def phase(self) -> str:
+        """What the current step is doing: idle, drive, observe, silent, final_stop, ..."""
+        return self._phase
+
+    @phase.setter
+    def phase(self, phase: str) -> None:
+        self._phase = phase
+        self._log_phase()
 
     @property
     def source_mode(self) -> SourceMode:
@@ -183,29 +188,30 @@ class RecordingTransport:
         return self._inner.source_mode
 
     def write_line(self, line: bytes) -> None:
-        """Send first and log after, so a logging error can never hold back a STOP."""
+        """Send the line; remember it if it is a T:1 that went out."""
         sent_s = self._clock()
-        try:
-            self._inner.write_line(line)
-        except OSError:
-            self._log(sent_s, "write_failed")
-            raise
+        self._inner.write_line(line)
         message = json.loads(line)
         if message["T"] == CommandType.SPEED_CTRL:
-            self._commanded = TrackSpeedCommand(message["L"], message["R"])
-            self.track_writes.append((sent_s, self._commanded))
-            self._log(sent_s, "command")
+            self.track_writes.append((sent_s, TrackSpeedCommand(message["L"], message["R"])))
 
     def read_line(self, timeout_s: float) -> bytes | None:
-        """Return the next board line, logging any T:1001 in it."""
+        """Return the next board line, keeping any valid T:1001 in it as a sample."""
         line = self._inner.read_line(timeout_s)
         if line is not None:
             received_s = self._clock()
             for message in parse_feedback_line(
                 line, received_monotonic_s=received_s, source=self.source_mode
             ):
-                if isinstance(message, BaseFeedback):
-                    self._record_feedback(message)
+                if (
+                    isinstance(message, BaseFeedback)
+                    and message.valid
+                    and message.left_m_per_s is not None
+                    and message.right_m_per_s is not None
+                ):
+                    self.samples.append(
+                        Sample(received_s, message.left_m_per_s, message.right_m_per_s)
+                    )
         return line
 
     def close(self) -> None:
@@ -219,7 +225,7 @@ class RecordingTransport:
             while self.read_line(0.0) is not None:
                 pass
         except OSError:
-            pass  # step c must keep watching through a Wi-Fi hiccup; the CSV has the failure
+            pass  # step c must keep watching through a Wi-Fi hiccup; link.csv has the failure
 
     def first_stop_write_since(self, t_s: float) -> float | None:
         """Time of the first STOP written at or after ``t_s``, or None."""
@@ -245,34 +251,9 @@ class RecordingTransport:
             (sent_s for sent_s, command in self.track_writes if not command.is_stop), default=None
         )
 
-    def _record_feedback(self, message: BaseFeedback) -> None:
-        t_s = message.received_monotonic_s
-        if message.left_m_per_s is None or message.right_m_per_s is None or not message.valid:
-            self._log(t_s, "invalid_feedback")
-            return
-        self.samples.append(Sample(t_s, message.left_m_per_s, message.right_m_per_s))
-        self._log(t_s, "feedback", message.left_m_per_s, message.right_m_per_s)
-
-    def _log(
-        self,
-        t_s: float,
-        event: str,
-        left_m_per_s: float | None = None,
-        right_m_per_s: float | None = None,
-    ) -> None:
-        self._writer.writerow(
-            [
-                f"{t_s:.6f}",
-                self.step,
-                self.phase,
-                event,
-                self._commanded.left_m_per_s,
-                self._commanded.right_m_per_s,
-                left_m_per_s,
-                right_m_per_s,
-            ]
-        )
-        self._file.flush()
+    def _log_phase(self) -> None:
+        self._phases.writerow([f"{self._clock():.6f}", self._step, self._phase])
+        self._phases_file.flush()
 
 
 @dataclass(frozen=True, slots=True)
@@ -297,10 +278,13 @@ class DriveCheck:
         recorder: RecordingTransport,
         *,
         read_typed: Callable[[float], str | None],
+        speed_m_per_s: float = DEFAULT_DRIVE_SPEED_M_PER_S,
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         """``read_typed(timeout_s)`` returns a typed line ("" at end of input) or None if none came."""
+        self.speed_m_per_s = speed_m_per_s
+        """Both tracks drive at this speed in every step."""
         self._client = client
         self._recorder = recorder
         self._read_typed = read_typed
@@ -312,7 +296,7 @@ class DriveCheck:
         """Describe ``step`` and keep polling until a line is typed. True only for the exact phrase."""
         self._recorder.step, self._recorder.phase = step.letter, "idle"
         phrase = f"go {step.letter}"
-        print(f"\nStep {step.letter}: {step.description}")
+        print(f"\nStep {step.letter}: {step.describe(self.speed_m_per_s)}")
         print(f"Type '{phrase}' to run it; anything else ends the run: ", end="", flush=True)
         while True:
             self._client.tick()
@@ -396,14 +380,10 @@ class DriveCheck:
         Another Ctrl+C restarts this rather than cutting it short. True if fresh
         feedback reads the tracks still at the end.
         """
-        while True:
-            try:
-                self._recorder.phase = "final_stop"
-                self._client.stop()
-                status = self._tick_for(FINAL_STOP_S)
-                break
-            except KeyboardInterrupt:
-                continue
+        self._recorder.phase = "final_stop"
+        status = stop_and_resend(
+            self._client, FINAL_STOP_S, sleep=self._sleep, clock=self._clock, tick_s=TICK_S
+        )
         return status.link_up and self._last_reading_still()
 
     def _drive(self) -> float:
@@ -422,7 +402,7 @@ class DriveCheck:
             first_t1_s = self._recorder.first_motion_write_since(armed_s)
             if first_t1_s is not None and now_s >= first_t1_s + DRIVE_S:
                 return last_accepted_s
-            result = self._client.send_track_speeds(DRIVE_SPEED_M_PER_S, DRIVE_SPEED_M_PER_S)
+            result = self._client.send_track_speeds(self.speed_m_per_s, self.speed_m_per_s)
             if result is not SubmitResult.ACCEPTED:
                 raise DriveAborted(
                     f"drive command {result.value}: {self._client.status().stop_detail}"
@@ -485,9 +465,34 @@ class DriveCheck:
         )
 
 
-def travel_cm(duration_s: float) -> str:
-    """Distance covered at the drive speed, for the step descriptions."""
-    return f"{DRIVE_SPEED_M_PER_S * duration_s * 100:.0f} cm"
+def travel_cm(speed_m_per_s: float, duration_s: float) -> str:
+    """Distance covered at ``speed_m_per_s`` in ``duration_s``, for the step descriptions."""
+    return f"{speed_m_per_s * duration_s * 100:.0f} cm"
+
+
+def describe_a(speed: float) -> str:
+    return (
+        f"both tracks forward at {speed} m/s for {DRIVE_S} s, then host stop. "
+        f"Expected travel about {travel_cm(speed, DRIVE_S)}."
+    )
+
+
+def describe_b(speed: float) -> str:
+    return (
+        f"same drive, then the host stops sending and the {DEFAULT_LEASE_S} s lease and client "
+        f"stop it. Expected travel about {travel_cm(speed, DRIVE_S + DEFAULT_LEASE_S)}."
+    )
+
+
+def describe_c(speed: float) -> str:
+    heartbeat_s = FIRMWARE_HEARTBEAT_TIMEOUT_S
+    return (
+        f"same drive, then NO stop is sent: only the firmware's {heartbeat_s:.0f} s heartbeat "
+        f"can stop it (on 6 Nov 2026 it stopped the tracks 3.26 s after the last T:1). "
+        f"Expected travel about {travel_cm(speed, DRIVE_S + heartbeat_s)}. If it fails, the "
+        f"host sends STOP after {HEARTBEAT_WATCH_S:.0f} s of silence: about "
+        f"{travel_cm(speed, DRIVE_S + HEARTBEAT_WATCH_S)}."
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -495,31 +500,14 @@ class Step:
     """One step: its letter (the confirmation phrase is ``go <letter>``), what it does, how to run it."""
 
     letter: str
-    description: str
+    describe: Callable[[float], str]
     run: Callable[[DriveCheck], StepResult]
 
 
 STEPS: Final = (
-    Step(
-        "a",
-        f"both tracks forward at {DRIVE_SPEED_M_PER_S} m/s for {DRIVE_S} s, then host stop. "
-        f"Expected travel about {travel_cm(DRIVE_S)}.",
-        DriveCheck.host_stop,
-    ),
-    Step(
-        "b",
-        f"same drive, then the host stops sending and the {DEFAULT_LEASE_S} s lease and client stop it. "
-        f"Expected travel about {travel_cm(DRIVE_S + DEFAULT_LEASE_S)}.",
-        DriveCheck.lease_stop,
-    ),
-    Step(
-        "c",
-        f"same drive, then NO stop is sent: only the firmware's {FIRMWARE_HEARTBEAT_TIMEOUT_S:.0f} s heartbeat "
-        f"can stop it (on 6 Nov 2026 it stopped the tracks 3.26 s after the last T:1). Expected travel about "
-        f"{travel_cm(DRIVE_S + FIRMWARE_HEARTBEAT_TIMEOUT_S)}. If it fails, the host sends STOP after "
-        f"{HEARTBEAT_WATCH_S:.0f} s of silence: about {travel_cm(DRIVE_S + HEARTBEAT_WATCH_S)}.",
-        DriveCheck.heartbeat_stop,
-    ),
+    Step("a", describe_a, DriveCheck.host_stop),
+    Step("b", describe_b, DriveCheck.lease_stop),
+    Step("c", describe_c, DriveCheck.heartbeat_stop),
 )
 
 PREFLIGHT: Final = """\
@@ -601,11 +589,6 @@ def read_typed(timeout_s: float) -> str | None:
     return sys.stdin.readline() if ready else None
 
 
-def new_csv_path(out_dir: Path, now: datetime) -> Path:
-    """A timestamped CSV path in ``out_dir``."""
-    return out_dir / f"ugv01_drive_check_{now:%Y%m%dT%H%M%SZ}.csv"
-
-
 def _raise_interrupt(signum: int, frame: FrameType | None) -> None:
     """Make SIGTERM and SIGHUP take the same stopping path as Ctrl+C."""
     raise KeyboardInterrupt
@@ -617,7 +600,15 @@ def main() -> int:
     parser.add_argument(
         "--steps", type=selected_steps, default=STEPS, help="steps to run, such as c (default abc)"
     )
-    parser.add_argument("--out-dir", type=Path, default=RECORDINGS_DIR, help="where the CSV goes")
+    parser.add_argument(
+        "--speed",
+        type=speed_arg,
+        default=DEFAULT_DRIVE_SPEED_M_PER_S,
+        help=f"track speed in m/s (default %(default)s, max {DEFAULT_SPEED_CAP_M_PER_S})",
+    )
+    parser.add_argument(
+        "--out-dir", type=Path, default=RECORDINGS_DIR, help="where the session folder goes"
+    )
     args = parser.parse_args()
     if not sys.stdin.isatty():
         parser.error(
@@ -626,19 +617,21 @@ def main() -> int:
 
     signal.signal(signal.SIGTERM, _raise_interrupt)
     signal.signal(signal.SIGHUP, _raise_interrupt)
-    args.out_dir.mkdir(parents=True, exist_ok=True)
-    path = new_csv_path(args.out_dir, datetime.now(UTC))
+    session = new_session_dir(args.out_dir, "drive_check", datetime.now(UTC))
     print(PREFLIGHT)
-    with path.open("x", newline="") as csv_file:  # "x": never overwrite an earlier run
-        recorder = RecordingTransport(HttpTransport(args.http), csv_file, time.monotonic)
+    with (
+        (session / LINK_CSV_NAME).open("x", newline="") as link_file,
+        (session / PHASES_CSV_NAME).open("x", newline="") as phases_file,
+    ):
+        link = LinkRecorder(HttpTransport(args.http), link_file, time.monotonic)
+        recorder = RecordingTransport(link, phases_file, time.monotonic)
         client = UGV01Client(recorder, CLIENT_CONFIG)
+        check = DriveCheck(client, recorder, read_typed=read_typed, speed_m_per_s=args.speed)
         try:
-            passed = run_drive_check(
-                DriveCheck(client, recorder, read_typed=read_typed), args.steps
-            )
+            passed = run_drive_check(check, args.steps)
         finally:
             client.close()
-    print(f"CSV: {path}")
+    print(f"Recorded: {session}")
     return 0 if passed else 2
 
 

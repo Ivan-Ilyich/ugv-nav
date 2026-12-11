@@ -2,8 +2,6 @@
 
 [![CI](https://github.com/Ivan-Ilyich/ugv-nav/actions/workflows/ci.yml/badge.svg)](https://github.com/Ivan-Ilyich/ugv-nav/actions/workflows/ci.yml)
 
-Author: Christos Natsios
-
 <img src="docs/images/robot.jpg" alt="The UGV01 robot with the Jetson, power bank and RealSense camera mounted" width="400">
 
 From bottom to top: the tracked base, the power bank in the printed tray, the Jetson

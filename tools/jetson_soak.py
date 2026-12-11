@@ -5,9 +5,10 @@ Streams depth, colour and (when exposed) IMU for a fixed time while aligning eve
 depth frame to colour on the CPU. Logs one JSON line per interval and prints a final
 JSON summary; `tegrastats` runs alongside for power, CPU/GPU load and RAM.
 
-Run on the Jetson in the venv that has pyrealsense2 (no recording):
+Run on the Jetson in the venv that has numpy and pyrealsense2 (no recording):
 
-    ~/ugv-nav/.venv/bin/python tools/jetson_soak.py --minutes 20 \
+    cd ~/ugv-nav
+    PYTHONPATH=src .venv/bin/python tools/jetson_soak.py --minutes 20 \
         --out ~/ugv-data/soak/<session>
 
 Writes <out>.jsonl (intervals), <out>.tegrastats.log and <out>.summary.json.
@@ -27,45 +28,12 @@ from typing import Any
 
 import numpy as np
 import pyrealsense2 as rs
-from realsense_check import imu_available, sdk_build
+from realsense_check import imu_available, sdk_build, stream_config
+
+from ugv_nav.sensors.frames import FrameCounter, stamp_problem
 
 THERMAL = Path("/sys/devices/virtual/thermal")
 CPU_FREQ = Path("/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq")
-
-
-@dataclass
-class StreamWindow:
-    """Per-stream counters for one logging interval."""
-
-    frames: int = 0
-    gaps: int = 0
-    resets: int = 0
-    max_interval_ms: float = 0.0
-    last_number: int | None = None
-    last_ts: float | None = None
-
-    def add(self, number: int, ts: float) -> None:
-        if self.last_number is not None:
-            step = number - self.last_number
-            if step > 1:
-                self.gaps += step - 1
-            elif step <= 0:
-                self.resets += 1
-        if self.last_ts is not None:
-            self.max_interval_ms = max(self.max_interval_ms, ts - self.last_ts)
-        self.frames += 1
-        self.last_number, self.last_ts = number, ts
-
-    def flush(self) -> dict[str, Any]:
-        out = {
-            "frames": self.frames,
-            "gaps": self.gaps,
-            "resets": self.resets,
-            "max_interval_ms": round(self.max_interval_ms, 1),
-        }
-        self.frames = self.gaps = self.resets = 0
-        self.max_interval_ms = 0.0
-        return out  # last_number/last_ts carry over so gaps across windows count
 
 
 @dataclass
@@ -116,28 +84,23 @@ def soak(minutes: float, interval_s: float, out: Path) -> dict[str, Any]:
     """Run the soak and return the summary; interval lines go to <out>.jsonl."""
     out.parent.mkdir(parents=True, exist_ok=True)
     with_imu = imu_available()
-    config = rs.config()
-    config.enable_stream(rs.stream.depth, 848, 480, rs.format.z16, 30)
-    config.enable_stream(rs.stream.color, 848, 480, rs.format.rgb8, 30)
-    if with_imu:
-        config.enable_stream(rs.stream.accel)
-        config.enable_stream(rs.stream.gyro)
+    config = stream_config(848, 480, 30, with_imu)
 
-    windows: dict[str, StreamWindow] = {}
+    windows: dict[str, FrameCounter] = {}
     totals = Totals()
     framesets: queue.Queue[rs.composite_frame] = queue.Queue(maxsize=30)
-    start_wall_ms = time.time() * 1000.0 - 50.0
+    start_wall_ms = time.time() * 1000.0
 
     def count(f: rs.frame) -> None:
         ts = f.get_timestamp()
         if (
             f.is_motion_frame()
             and f.get_frame_timestamp_domain() == rs.timestamp_domain.global_time
-            and not start_wall_ms <= ts <= time.time() * 1000.0 + 1000.0
+            and stamp_problem(ts, start_wall_ms, time.time() * 1000.0) is not None
         ):
             totals.stale += 1  # start-up IMU samples stamped before the session or far ahead
             return
-        windows.setdefault(f.get_profile().stream_name(), StreamWindow()).add(
+        windows.setdefault(f.get_profile().stream_name(), FrameCounter()).add(
             f.get_frame_number(), ts
         )
 
@@ -156,13 +119,17 @@ def soak(minutes: float, interval_s: float, out: Path) -> dict[str, Any]:
                 totals.queue_drops += 1  # processing could not keep up
 
     tegra_log = out.with_suffix(".tegrastats.log")
-    tegra = subprocess.Popen(["tegrastats", "--interval", "1000", "--logfile", str(tegra_log)])
+    tegra: subprocess.Popen[bytes] | None = None
     align = rs.align(rs.stream.color)
     pipeline = rs.pipeline()
-    pipeline.start(config, on_frame)
     lines: list[dict[str, Any]] = []
-    t0 = next_log = time.monotonic()
+    started = False
     try:
+        # Inside the try, so tegrastats is stopped even if the camera fails to start.
+        tegra = subprocess.Popen(["tegrastats", "--interval", "1000", "--logfile", str(tegra_log)])
+        pipeline.start(config, on_frame)
+        started = True
+        t0 = next_log = time.monotonic()
         with out.with_suffix(".jsonl").open("w") as log:
             while time.monotonic() - t0 < minutes * 60.0:
                 try:
@@ -180,7 +147,7 @@ def soak(minutes: float, interval_s: float, out: Path) -> dict[str, Any]:
                     next_log += interval_s
                     line = {
                         "t_s": round(time.monotonic() - t0, 1),
-                        "streams": {name: w.flush() for name, w in sorted(windows.items())},
+                        "streams": {name: w.take() for name, w in sorted(windows.items())},
                         "processed": totals.processed,
                         "process_ms": percentiles(totals.process_ms),
                         "queue_drops_total": totals.queue_drops,
@@ -193,9 +160,11 @@ def soak(minutes: float, interval_s: float, out: Path) -> dict[str, Any]:
                     log.flush()
                     lines.append(line)
     finally:
-        pipeline.stop()
-        tegra.terminate()
-        tegra.wait(timeout=10)
+        if started:
+            pipeline.stop()
+        if tegra is not None:
+            tegra.terminate()
+            tegra.wait(timeout=10)
 
     return summarize(lines, interval_s, sdk_build(), with_imu, out)
 

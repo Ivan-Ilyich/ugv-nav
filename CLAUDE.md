@@ -120,7 +120,7 @@ See "What exists today" in `README.md`; dated history in `docs/log.md`.
 After that:
 
 2. **Stop distance**, at least 1 m clear ahead: repeat the drive check at 0.05 m/s and
-   measure stop distance with a tape. Then the 0.10 m/s cap (change `DRIVE_SPEED_M_PER_S`).
+   measure stop distance with a tape. Then the 0.10 m/s cap (`--speed 0.10`).
    Retry an aborted step with `--steps`. Run command: `docs/hardware.md`.
 3. **Client:** test a real Wi-Fi loss and reconnect (the 1.5 s link timeout and the
    0.2 s request timeout), and find out why 0.78 % of HTTP requests fail.
@@ -137,16 +137,13 @@ After that:
 ## After the teleop drive
 
 Code clean-up left from the 14 November review, with no change in behaviour (unused
-code, names, limit reasons and missing tests done 9 December):
+code, names, limit reasons and missing tests done 9 December; drive check and camera tools 10 December):
 
-- `tools/ugv01_drive_check.py`: use `LinkRecorder` and the stop code in `src/` in
-  place of its own copies; add `--speed`.
-- Camera tools: split `capture` and `soak`, share the stale-sample filter, test the
-  frame-gap counting, declare numpy and pyrealsense2, and start `tegrastats` inside
-  the `try`.
+- Camera tools (refactored 10 December, not yet run on the camera): run
+  `realsense_check.py` and a short soak once to confirm they still work.
 - Mount scripts: read the sizes from `mount.py`, make `checks()` assert, and drop or
   document `render.py`.
-- Shorten the drive check's long docstring. Decide whether to keep `SerialTransport`.
+- Decide whether to keep `SerialTransport`.
 
 Then full go-to-goal in the room: from a start mark to a goal mark (~3–4 m), stopping or
 steering around one or two boxes. Pose from the board's track speeds (from its

@@ -296,3 +296,29 @@ class UGV01Client:
             self._record_io_error(error)
             return False
         return True
+
+
+def stop_and_resend(
+    client: UGV01Client,
+    duration_s: float,
+    *,
+    sleep: Callable[[float], None] = time.sleep,
+    clock: Callable[[], float] = time.monotonic,
+    tick_s: float = 0.01,
+) -> ClientStatus:
+    """Write STOP, then keep ticking for ``duration_s`` so a STOP lost on the way is resent.
+
+    Every way out of a tool that drives ends here. Another Ctrl+C during it starts it
+    again rather than cutting it short. Returns the status after the last tick.
+    """
+    while True:
+        try:
+            client.stop()
+            end_s = clock() + duration_s
+            status = client.tick()
+            while clock() < end_s:
+                sleep(tick_s)
+                status = client.tick()
+            return status
+        except KeyboardInterrupt:
+            continue

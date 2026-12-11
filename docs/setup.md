@@ -58,7 +58,7 @@ Needed only for the camera tools; the driving code does not use it yet.
 3. Install the udev rules from the source tree
    (`config/99-realsense-libusb.rules`) and reload them.
 4. Camera firmware 5.17.3.10. Do not install 5.17.4.24 or newer with SDK 2.58.1.
-5. Check: `.venv/bin/python tools/realsense_check.py`.
+5. Check: `PYTHONPATH=src .venv/bin/python tools/realsense_check.py`.
 
 ## 5. Power and mounting
 

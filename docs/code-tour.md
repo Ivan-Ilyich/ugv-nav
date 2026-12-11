@@ -81,8 +81,12 @@ Tests: `tests/test_teleop.py`.
 ### 8. `tools/`: scripts run by hand on the Jetson
 
 - `ugv01_probe.py`: read-only check of the board.
-- `ugv01_drive_check.py`: the three timed stops of 6 November.
-- `realsense_check.py`, `jetson_soak.py`: camera checks. No tests yet.
+- `ugv01_drive_check.py`: the three timed stops of 6 November. It records
+  with the same `LinkRecorder` as teleop, and ends with the same
+  `stop_and_resend()` from `client.py`.
+- `realsense_check.py`, `jetson_soak.py`: camera checks. The parts that need no
+  camera (which timestamps to trust, counting missing frames) are in
+  `src/ugv_nav/sensors/frames.py`, tested in `tests/test_frames.py`.
 
 ## Patterns used throughout
 
